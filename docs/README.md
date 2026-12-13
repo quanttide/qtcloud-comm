@@ -108,7 +108,7 @@
 
 ### 文档规范
 - 使用 Markdown 格式
-- 遵循 [量潮科技文档格式章程](../../.quanttide/docs-format.md)
+- 遵循 [量潮文档格式章程](https://github.com/quanttide/quanttide-bylaw-of-document-engineering/blob/main/format/index.md)
 - 中文为主，技术术语可保留英文
 - 包含示例代码和截图
 
