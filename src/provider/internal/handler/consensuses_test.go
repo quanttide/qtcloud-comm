@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -15,7 +14,7 @@ import (
 func newTestRouter(t *testing.T) http.Handler {
 	t.Helper()
 
-	s, err := store.New(filepath.Join(t.TempDir(), "qtcloud-connect.db"))
+	s, err := store.New(store.Config{Driver: "file", Path: t.TempDir()})
 	if err != nil {
 		t.Fatalf("new storage: %v", err)
 	}

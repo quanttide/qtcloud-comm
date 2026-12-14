@@ -1,9 +1,7 @@
 package store
 
 import (
-	"database/sql"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -11,9 +9,7 @@ import (
 )
 
 func TestNewCreatesParentDirectory(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "nested", "qtcloud-connect.db")
-
-	s, err := New(dbPath)
+	s, err := New(Config{Driver: "file", Path: t.TempDir()})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -29,7 +25,7 @@ func TestNewCreatesParentDirectory(t *testing.T) {
 }
 
 func TestUpdateConsensusReturnsNilForMissingRecord(t *testing.T) {
-	s, err := New(filepath.Join(t.TempDir(), "qtcloud-connect.db"))
+	s, err := New(Config{Driver: "file", Path: t.TempDir()})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -45,7 +41,7 @@ func TestUpdateConsensusReturnsNilForMissingRecord(t *testing.T) {
 }
 
 func TestUpdateMessageRejectsContentChanges(t *testing.T) {
-	s, err := New(filepath.Join(t.TempDir(), "qtcloud-connect.db"))
+	s, err := New(Config{Driver: "file", Path: t.TempDir()})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -80,7 +76,7 @@ func TestUpdateMessageRejectsContentChanges(t *testing.T) {
 }
 
 func TestListConsensusesFiltersByStatus(t *testing.T) {
-	s, err := New(filepath.Join(t.TempDir(), "qtcloud-connect.db"))
+	s, err := New(Config{Driver: "file", Path: t.TempDir()})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -103,85 +99,5 @@ func TestListConsensusesFiltersByStatus(t *testing.T) {
 	}
 	if len(consensuses) != 1 || consensuses[0].ID != "c2" {
 		t.Fatalf("ListConsensuses() = %#v", consensuses)
-	}
-}
-
-func TestNewMigratesLegacyConsensusContentToTitle(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "qtcloud-connect.db")
-	db, err := sql.Open("sqlite3", dbPath)
-	if err != nil {
-		t.Fatalf("open legacy database: %v", err)
-	}
-
-	_, err = db.Exec(`
-		CREATE TABLE consensuses (
-			id TEXT PRIMARY KEY,
-			content TEXT NOT NULL,
-			status TEXT NOT NULL DEFAULT 'proposed',
-			created_at TEXT NOT NULL,
-			updated_at TEXT
-		);
-		INSERT INTO consensuses (id, content, status, created_at, updated_at)
-		VALUES ('c1', '旧版共识内容', 'confirmed', '2026-08-29T00:00:00Z', '');
-	`)
-	if err != nil {
-		t.Fatalf("seed legacy database: %v", err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatalf("close legacy database: %v", err)
-	}
-
-	s, err := New(dbPath)
-	if err != nil {
-		t.Fatalf("New() error = %v", err)
-	}
-	defer s.Close()
-
-	consensus, err := s.GetConsensus("c1")
-	if err != nil {
-		t.Fatalf("GetConsensus() error = %v", err)
-	}
-	if consensus == nil || consensus.Title != "旧版共识内容" {
-		t.Fatalf("GetConsensus() = %#v", consensus)
-	}
-}
-
-func TestNewMigratesLegacyConsensusNullUpdatedAt(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "qtcloud-connect.db")
-	db, err := sql.Open("sqlite3", dbPath)
-	if err != nil {
-		t.Fatalf("open legacy database: %v", err)
-	}
-
-	_, err = db.Exec(`
-		CREATE TABLE consensuses (
-			id TEXT PRIMARY KEY,
-			content TEXT NOT NULL,
-			status TEXT NOT NULL DEFAULT 'proposed',
-			created_at TEXT NOT NULL,
-			updated_at TEXT
-		);
-		INSERT INTO consensuses (id, content, status, created_at, updated_at)
-		VALUES ('c1', '旧版空更新时间', 'confirmed', '2026-08-29T00:00:00Z', NULL);
-	`)
-	if err != nil {
-		t.Fatalf("seed legacy database: %v", err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatalf("close legacy database: %v", err)
-	}
-
-	s, err := New(dbPath)
-	if err != nil {
-		t.Fatalf("New() error = %v", err)
-	}
-	defer s.Close()
-
-	consensus, err := s.GetConsensus("c1")
-	if err != nil {
-		t.Fatalf("GetConsensus() error = %v", err)
-	}
-	if consensus == nil || !consensus.UpdatedAt.Equal(consensus.CreatedAt) {
-		t.Fatalf("GetConsensus() = %#v", consensus)
 	}
 }

@@ -1,0 +1,8 @@
+# 复制为 terraform.tfvars 并填实际值（不入库）
+region                = "cn-hangzhou"
+environment           = "prod"
+image                 = "<ACR实例公网地址，控制台可见，勿入库>/quanttide/qtcloud-connect-provider:latest"
+oss_access_key_id     = "<AK ID>"
+oss_access_key_secret = "<AK Secret>"
+connect_auth_token    = "<写接口共享令牌，可留空>"
+connect_allowed_origins = "https://connect.cloud.quanttide.com"
