@@ -74,3 +74,15 @@ variable "connect_allowed_origins" {
   type        = string
   default     = ""
 }
+
+variable "studio_bucket_name" {
+  description = "studio 部署的 OSS 桶名（与 .github/workflows/release-studio.yml 保持一致）"
+  type        = string
+  default     = "qtcloud-connect-studio"
+}
+
+variable "studio_cdn_domain" {
+  description = "studio CDN 加速域名（工作台访问地址）"
+  type        = string
+  default     = "studio.connect.cloud.quanttide.com"
+}

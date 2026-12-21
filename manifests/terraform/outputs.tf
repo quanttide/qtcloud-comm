@@ -17,3 +17,13 @@ output "api_gateway_routes" {
   description = "API 网关（传统网关组 qtcloud）审计记录：路由手动配置，不进 state"
   value       = ["/qtcloud-connect/healthz"]
 }
+
+output "studio_bucket" {
+  description = "studio 静态产物桶"
+  value       = alicloud_oss_bucket.studio.bucket
+}
+
+output "studio_cdn_domain" {
+  description = "studio 的 CDN 域名"
+  value       = alicloud_cdn_domain_new.studio.domain_name
+}

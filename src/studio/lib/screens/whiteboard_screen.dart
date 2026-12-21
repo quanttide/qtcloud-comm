@@ -6,9 +6,7 @@ class WhiteboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('白板'),
-      ),
+      appBar: AppBar(title: const Text('白板')),
       body: Row(
         children: [
           // NotePool
@@ -55,10 +53,7 @@ class WhiteboardScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Center(
-                      child: Text(
-                        '拖入便签',
-                        style: TextStyle(color: Colors.grey),
-                      ),
+                      child: Text('拖入便签', style: TextStyle(color: Colors.grey)),
                     ),
                   ),
                 ),
@@ -115,10 +110,7 @@ class NoteCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             Text(
               content,

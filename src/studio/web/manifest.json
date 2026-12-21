@@ -1,11 +1,11 @@
 {
-    "name": "qtcloud_connect",
-    "short_name": "qtcloud_connect",
+    "name": "量潮沟通云工作台",
+    "short_name": "沟通云工作台",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "量潮沟通云工作台：备忘与共识追溯",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

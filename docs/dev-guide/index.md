@@ -103,7 +103,11 @@ flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8
 
 ## 发布
 
-CLI 通过 `cli/*` 标签发布，移除飞书能力属于破坏性变更，走 v0.2.0。Provider 先通过测试与构建再部署，Studio 产出静态资源后部署到目标域名。三者合并完成后再更新根仓子模块指针。
+CLI 通过 `cli/*` 标签发布，移除飞书能力属于破坏性变更，走 v0.2.0。Provider 先通过测试与构建再部署，Provider 走 `provider/*` 标签（`.github/workflows/deploy-provider.yml`，镜像推 ACR 后 Terraform apply 到 FC）。
+
+Studio 走 `studio/*` 标签（`.github/workflows/release-studio.yml`）：tag 先过 analyze 与 test 两道门禁，再 `flutter build web`，产物上传到 OSS 桶 `qtcloud-connect-studio`（入口文件 no-cache、哈希资源长缓存），最后刷新 CDN `studio.connect.cloud.quanttide.com`。桶、CDN 域名与 DNS 记录由 `manifests/terraform/studio.tf` 声明，与 workflow 的 env 保持一致。
+
+三者合并完成后再更新根仓子模块指针。
 
 ## 路线
 

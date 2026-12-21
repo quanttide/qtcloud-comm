@@ -1063,9 +1063,8 @@ class _AppendMessagesDialogState extends State<_AppendMessagesDialog> {
               helperText: '多个用逗号分隔；来源只追加，不可删改',
               border: OutlineInputBorder(),
             ),
-            validator: (value) => value == null || _splitIds(value).isEmpty
-                ? '请输入消息 ID'
-                : null,
+            validator: (value) =>
+                value == null || _splitIds(value).isEmpty ? '请输入消息 ID' : null,
           ),
         ),
       ),

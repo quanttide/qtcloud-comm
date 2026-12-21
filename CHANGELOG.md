@@ -14,6 +14,7 @@
 - Studio: 导航栏上线备忘与共识两个入口，应用启动进入备忘页面。
 - Studio: 新增备忘页面，读取备忘列表与血缘，支持状态筛选与刷新，并可新建备忘、编辑、追加来源、标记共识与归档。
 - 文档: 新增 [Studio 页面参考](docs/api-references/studio.md)，用 ASCII 描述两个配套页面，并列出两个页面的可写字段矩阵。
+- 部署: Studio 上线，新增 `manifests/terraform/studio.tf`（桶、CDN、HTTPS 强制与 DNS）与 `.github/workflows/release-studio.yml`（`studio/*` 标签触发，门禁后构建并发布），产物落在 `qtcloud-connect-studio` 桶与 `studio.connect.cloud.quanttide.com`。
 
 ### Changed
 
