@@ -4,6 +4,13 @@
 推 tag 后由 `.github/workflows/release-studio.yml` 构建 Flutter Web 并发布到
 `qtcloud-connect-studio` 桶与 CDN `studio.connect.cloud.quanttide.com`。
 
+## [0.1.0-alpha.3] - 2026-12-21
+
+### Changed
+
+- 线上构建参数固定为 API 网关地址：`QTCLOUD_CONNECT_PROVIDER_URL=https://api.quanttide.com/qtcloud-connect`、`QTCLOUD_AUTH_BASE_URL=https://api.quanttide.com/qtcloud-auth`，不再引用 Provider 的 FC 直连地址，也不再从仓库变量覆盖。
+- 数据面客户端默认地址与未配置提示同步为网关地址；配置提示直接给出网关构建参数示例。
+
 ## [0.1.0-alpha.2] - 2026-12-21
 
 ### Added

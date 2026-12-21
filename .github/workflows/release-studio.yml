@@ -29,7 +29,7 @@ concurrency:
   group: release-studio-${{ github.ref }}
   cancel-in-progress: true
 
-# 服务端地址与身份云基址在构建步骤里注入（可用仓库变量覆盖，未设时用字面量默认值）。
+# 线上只依赖网关地址：数据面与身份云都固定走 api.quanttide.com（不引用 FC 直连地址）。
 env:
   OSS_BUCKET: qtcloud-connect-studio
   OSS_ENDPOINT: oss-cn-hangzhou.aliyuncs.com
@@ -83,11 +83,11 @@ jobs:
         working-directory: src/studio
         # --no-web-resources-cdn：CanvasKit 用仓内本地 canvaskit/，不从 www.gstatic.com 拉
         # （国外 CDN 不可达时引擎初始化卡死，开屏白屏——对齐 qtcloud-consult 的解法）
-        # 两个地址都必须给：缺一个产物就只给配置提示。仓库变量可覆盖，未设时回落字面量。
+        # 两个地址都必须给：缺一个产物就只给配置提示。线上只允许依赖网关地址。
         run: |
           flutter build web --release --no-web-resources-cdn \
-            --dart-define=QTCLOUD_CONNECT_PROVIDER_URL=${{ vars.QTCLOUD_CONNECT_PROVIDER_URL || 'https://qtcloudect-prod-boevshysfa.cn-hangzhou.fcapp.run' }} \
-            --dart-define=QTCLOUD_AUTH_BASE_URL=${{ vars.QTCLOUD_AUTH_BASE_URL || 'https://api.quanttide.com/qtcloud-auth' }}
+            --dart-define=QTCLOUD_CONNECT_PROVIDER_URL=https://api.quanttide.com/qtcloud-connect \
+            --dart-define=QTCLOUD_AUTH_BASE_URL=https://api.quanttide.com/qtcloud-auth
 
       - name: Setup ossutil
         uses: manyuanrong/setup-ossutil@v3.0

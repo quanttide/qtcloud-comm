@@ -119,8 +119,8 @@ class _NotConfigured extends StatelessWidget {
           '未配置地址：provider 与身份云都要给。\n\n'
           '运行时传入：\n'
           'flutter run -d chrome \\\n'
-          '  --dart-define=QTCLOUD_CONNECT_PROVIDER_URL=https://<provider> \\\n'
-          '  --dart-define=QTCLOUD_AUTH_BASE_URL=https://<auth>\n\n'
+          '  --dart-define=QTCLOUD_CONNECT_PROVIDER_URL=https://api.quanttide.com/qtcloud-connect \\\n'
+          '  --dart-define=QTCLOUD_AUTH_BASE_URL=https://api.quanttide.com/qtcloud-auth\n\n'
           'Web 构建同样用 --dart-define 注入。',
         ),
       ),

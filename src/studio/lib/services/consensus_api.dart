@@ -12,7 +12,7 @@ class ConsensusApiClient {
 
   static const defaultEndpoint = String.fromEnvironment(
     'QTCLOUD_CONNECT_PROVIDER_URL',
-    defaultValue: 'http://localhost:8000',
+    defaultValue: 'https://api.quanttide.com/qtcloud-connect',
   );
   static final http.Client _defaultClient = http.Client();
 
