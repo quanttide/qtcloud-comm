@@ -4,6 +4,21 @@
 推 tag 后由 `.github/workflows/release-studio.yml` 构建 Flutter Web 并发布到
 `qtcloud-connect-studio` 桶与 CDN `studio.connect.cloud.quanttide.com`。
 
+## [0.1.0-alpha.2] - 2026-12-21
+
+### Added
+
+- 登录页与外壳门控：`QTCLOUD_CONNECT_PROVIDER_URL` 与 `QTCLOUD_AUTH_BASE_URL` 缺一个停在配置提示；地址齐了未登录停在登录页，登录后进导航外壳。对齐 qtcloud-consult 的鉴权惯例。
+- `lib/auth/session.dart`：身份云客户端（`/healthz` 预热、`POST /oauth/token` password 模式换令牌，临时失败重试）。
+- `lib/state/session_controller.dart`：登录态；令牌只存内存。
+- `lib/app.dart`：外壳（配置提示 → 登录页 → 备忘与共识），数据面客户端按登录令牌只建一次。
+
+### Changed
+
+- `ConsensusApiClient` 支持 `token`，所有请求带 `Authorization: Bearer`（读公开但带上无妨）；401 统一提示「未登录或登录已过期」。
+- 构建参数改名为 `QTCLOUD_CONNECT_PROVIDER_URL` / `QTCLOUD_AUTH_BASE_URL`（旧 `CONNECT_PROVIDER_ENDPOINT` 不再使用）。
+- 文档：Studio 页面参考新增登录页 ASCII，开发指南与用户指南同步登录口径。
+
 ## [0.1.0-alpha.1] - 2026-12-21
 
 ### Added

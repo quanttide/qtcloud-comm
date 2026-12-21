@@ -15,6 +15,7 @@
 - Studio: 新增备忘页面，读取备忘列表与血缘，支持状态筛选与刷新，并可新建备忘、编辑、追加来源、标记共识与归档。
 - 文档: 新增 [Studio 页面参考](docs/api-references/studio.md)，用 ASCII 描述两个配套页面，并列出两个页面的可写字段矩阵。
 - 部署: Studio 上线，新增 `manifests/terraform/studio.tf`（桶、CDN、HTTPS 强制与 DNS）与 `.github/workflows/release-studio.yml`（`studio/*` 标签触发，门禁后构建并发布），产物落在 `qtcloud-connect-studio` 桶与 `studio.connect.cloud.quanttide.com`。
+- 鉴权: 对齐 qtcloud-consult 的惯例：Provider 写接口一律要身份云凭据（移除 `QTCLOUD_CONNECT_AUTH` 开关）；Studio 加登录页与外壳门控（`QTCLOUD_CONNECT_PROVIDER_URL` + `QTCLOUD_AUTH_BASE_URL`）；CLI 用 `CONNECT_AUTH_TOKEN` 带令牌。
 
 ### Changed
 

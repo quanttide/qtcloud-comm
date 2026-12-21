@@ -14,6 +14,12 @@ qtcloud-connect consensus create \
 
 命令会返回共识 ID、状态和时间戳。后续更新、确认、废弃都使用该 ID。
 
+写接口一律要身份云凭据，先导出令牌（口径见 [Provider API](../api-references/provider.md) 的鉴权一节）：
+
+```bash
+export CONNECT_AUTH_TOKEN=<身份云令牌>
+```
+
 ### 2. 查看备忘与共识
 
 命令行可以查共识列表与详情：
@@ -23,7 +29,7 @@ qtcloud-connect consensus list
 qtcloud-connect consensus show <consensus-id>
 ```
 
-Studio 左侧导航有备忘与共识两个入口，启动时停在备忘页面。备忘页面列出收口记录，选中一条可以看结论正文、参与人、收口信息，以及它认下的共识和来源消息。
+Studio 打开先停在登录页，用身份云账号密码登录后，才出现左侧导航栏与备忘与共识两个页面；启动时停在备忘页面。备忘页面列出收口记录，选中一条可以看结论正文、参与人、收口信息，以及它认下的共识和来源消息。
 
 备忘页面也能写：右上角新建备忘，表格右侧切换状态，详情顶部按状态给出编辑、追加来源、标记共识与归档。标记共识只能用人工触发，在对话框里填结论标题、描述与拍板人。
 
@@ -64,7 +70,11 @@ go run cmd/server/main.go
 
 ### 公网部署是否可以直接开放 Provider
 
-不可以。Provider 可打开写入面登录校验（`QTCLOUD_CONNECT_AUTH=on`，凭据由身份云 `/userinfo` 校验），但公网环境仍必须放在用户级认证、HTTPS、限流网关之后。
+不可以。Provider 写接口一律要身份云凭据（`Authorization: Bearer`，凭据由身份云 `/userinfo` 校验），但公网环境仍必须放在 HTTPS、限流网关之后。
+
+### Studio 一直停在登录页
+
+先看报错文案：账号或密码错就直接提示登录失败；如果是「账号系统正在唤醒，请稍候…」，是身份云冷启动，等重试跑完即可；若停在「未配置地址」，是本部署缺构建参数 `QTCLOUD_CONNECT_PROVIDER_URL` / `QTCLOUD_AUTH_BASE_URL`，要重新构建。
 
 ## 后续路线
 

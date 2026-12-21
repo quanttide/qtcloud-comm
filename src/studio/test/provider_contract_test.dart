@@ -3,7 +3,7 @@ import 'package:qtcloud_connect_studio/services/consensus_api.dart';
 
 void main() {
   test('Studio client reads data from the v0.1 Provider', () async {
-    const endpoint = String.fromEnvironment('CONNECT_PROVIDER_ENDPOINT');
+    const endpoint = String.fromEnvironment('QTCLOUD_CONNECT_PROVIDER_URL');
     if (endpoint.isEmpty) {
       return;
     }

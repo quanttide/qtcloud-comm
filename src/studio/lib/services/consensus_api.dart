@@ -6,17 +6,36 @@ import '../models/consensus.dart';
 import '../models/memo.dart';
 
 class ConsensusApiClient {
-  ConsensusApiClient({this.endpoint = defaultEndpoint, http.Client? client})
-    : _client = client ?? _defaultClient;
+  ConsensusApiClient({String? endpoint, this.token, http.Client? client})
+    : endpoint = endpoint ?? defaultEndpoint,
+      _client = client ?? _defaultClient;
 
   static const defaultEndpoint = String.fromEnvironment(
-    'CONNECT_PROVIDER_ENDPOINT',
+    'QTCLOUD_CONNECT_PROVIDER_URL',
     defaultValue: 'http://localhost:8000',
   );
   static final http.Client _defaultClient = http.Client();
 
   final String endpoint;
+
+  /// 登录拿到的令牌；为空按匿名发（读公开，写会被 provider 拒 401）。
+  final String? token;
+
   final http.Client _client;
+
+  /// 带令牌的请求头：没登录就不加，免得发一个假的 Bearer。
+  Map<String, String> get _headers {
+    final value = token;
+    if (value == null || value.isEmpty) {
+      return const {};
+    }
+    return {'Authorization': 'Bearer $value'};
+  }
+
+  Map<String, String> get _jsonHeaders => {
+    ..._headers,
+    'Content-Type': 'application/json',
+  };
 
   Future<List<Consensus>> listConsensuses() async {
     const pageSize = 100;
@@ -321,24 +340,23 @@ class ConsensusApiClient {
     );
     final encodedBody = body == null ? null : jsonEncode(body);
     final response = switch (method) {
-      'GET' => await _client.get(uri),
+      'GET' => await _client.get(uri, headers: _headers),
       'POST' => await _client.post(
         uri,
-        headers: const {'Content-Type': 'application/json'},
+        headers: _jsonHeaders,
         body: encodedBody,
       ),
-      'PUT' => await _client.put(
-        uri,
-        headers: const {'Content-Type': 'application/json'},
-        body: encodedBody,
-      ),
-      'DELETE' => await _client.delete(uri),
+      'PUT' => await _client.put(uri, headers: _jsonHeaders, body: encodedBody),
+      'DELETE' => await _client.delete(uri, headers: _headers),
       _ => throw ArgumentError.value(
         method,
         'method',
         'Unsupported HTTP method',
       ),
     };
+    if (response.statusCode == 401) {
+      throw const ConsensusApiException('未登录或登录已过期，请重新登录');
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ConsensusApiException(
         'Provider returned ${response.statusCode}: ${response.body}',

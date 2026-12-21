@@ -67,11 +67,11 @@ Go、标准库 `net/http`；持久层与服务骨架来自 `quanttide-core`（`f
 
 ### CLI
 
-Rust、clap 与 ureq。移除飞书能力后保留 `consensus`；若摄取放这里，另加 `ingest`，仍不碰平台凭据。通过 `--endpoint` 访问 Provider；Provider 打开写入鉴权（`QTCLOUD_CONNECT_AUTH=on`）后写入需身份云用户凭据，CLI 的服务令牌路径（`CONNECT_AUTH_TOKEN`）尚未接入身份云，属后续项。
+Rust、clap 与 ureq。移除飞书能力后保留 `consensus`；若摄取放这里，另加 `ingest`，仍不碰平台凭据。通过 `--endpoint` 访问 Provider；写入需身份云用户凭据，CLI 用 `CONNECT_AUTH_TOKEN` 环境变量带令牌（不猜不降级，读不需要）。
 
 ### Studio
 
-Flutter。备忘页面与共识追溯页面，通过 `CONNECT_PROVIDER_ENDPOINT` 取数；页面结构与读到的接口见 [Studio 页面参考](../api-references/studio.md)。静态产物不携带服务令牌，公网部署由网关完成用户认证。
+Flutter。构建参数 `QTCLOUD_CONNECT_PROVIDER_URL` 与 `QTCLOUD_AUTH_BASE_URL` 都必给，缺一个就停在配置提示；外壳先登录（身份云 `/oauth/token` password 模式换令牌）再进备忘与共识两页，令牌只存内存、随写请求带 `Authorization: Bearer`。页面结构与读到的接口见 [Studio 页面参考](../api-references/studio.md)。
 
 ## 开发
 
@@ -94,7 +94,9 @@ cd ../studio
 flutter pub get
 flutter analyze
 flutter test
-flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000
+flutter run -d chrome \
+  --dart-define=QTCLOUD_CONNECT_PROVIDER_URL=http://localhost:8000 \
+  --dart-define=QTCLOUD_AUTH_BASE_URL=https://api.quanttide.com/qtcloud-auth
 ```
 
 ## 验收

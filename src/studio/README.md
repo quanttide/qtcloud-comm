@@ -1,6 +1,6 @@
 # qtcloud-connect Studio
 
-Flutter 工作台，导航栏有备忘与共识两个入口，应用启动进入备忘页面。两个页面各自的结构与数据来源见 [Studio 页面参考](../../docs/api-references/studio.md)。
+Flutter 工作台：地址齐了先登录（身份云账号密码换令牌），登录后导航栏有备忘与共识两个入口，进入备忘页面。两个页面各自的结构与数据来源见 [Studio 页面参考](../../docs/api-references/studio.md)。
 
 备忘页面从 Provider 加载备忘列表与血缘，左侧列表、右侧收口详情，可按状态筛选与刷新；列表与详情之上可新建备忘、编辑、追加来源、标记共识与归档，写请求直接打到 Provider 接口。
 
@@ -10,11 +10,14 @@ Flutter 工作台，导航栏有备忘与共识两个入口，应用启动进入
 
 ```bash
 flutter pub get
-flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000
+flutter run -d chrome \
+  --dart-define=QTCLOUD_CONNECT_PROVIDER_URL=http://localhost:8000 \
+  --dart-define=QTCLOUD_AUTH_BASE_URL=https://api.quanttide.com/qtcloud-auth
 ```
 
-`CONNECT_PROVIDER_ENDPOINT` 默认值为 `http://localhost:8000`。生产环境部署到
-`https://studio.connect.cloud.quanttide.com` 时，需要确保 Provider 的 CORS 白名单包含该来源。Studio 是静态 Web 产物，不携带任何令牌；Provider 打开写入鉴权（`QTCLOUD_CONNECT_AUTH=on`）后，写入需由网关或反向代理带用户凭据。
+两个参数都必给，缺一个就停在配置提示，不静默白屏。Provider 写接口一律要身份云凭据，所以本地也要能登身份云。部署到 `https://studio.connect.cloud.quanttide.com` 时，Provider 的 CORS 白名单要包含该来源（默认已放行）。
+
+令牌只在内存里：刷新网页要重新登录；写接口带 `Authorization: Bearer`，读接口公开。
 
 ## 验证
 
@@ -33,4 +36,4 @@ git tag studio/v0.1.0-alpha.1
 git push origin studio/v0.1.0-alpha.1
 ```
 
-流水线为 `.github/workflows/release-studio.yml`：`flutter build web --release --no-web-resources-cdn`（`--dart-define=CONNECT_PROVIDER_ENDPOINT` 指向 Provider 的 FC 地址）→ `ossutil cp` 到 `qtcloud-connect-studio` → 刷新 CDN。桶、CDN 域名、HTTPS 强制与 DNS 记录由 `manifests/terraform/studio.tf` 声明。
+流水线为 `.github/workflows/release-studio.yml`：`flutter build web --release --no-web-resources-cdn`（注入 `QTCLOUD_CONNECT_PROVIDER_URL` 与 `QTCLOUD_AUTH_BASE_URL`，可用仓库变量覆盖）→ `ossutil cp` 到 `qtcloud-connect-studio` → 刷新 CDN。桶、CDN 域名、HTTPS 强制与 DNS 记录由 `manifests/terraform/studio.tf` 声明。

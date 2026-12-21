@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:qtcloud_connect_studio/auth/session.dart';
 import 'package:qtcloud_connect_studio/main.dart';
 import 'package:qtcloud_connect_studio/models/consensus.dart';
 import 'package:qtcloud_connect_studio/models/memo.dart';
@@ -9,15 +12,58 @@ import 'package:qtcloud_connect_studio/screens/studio_home_shell.dart';
 import 'package:qtcloud_connect_studio/services/consensus_api.dart';
 
 void main() {
-  testWidgets('app opens on the memo surface with both nav entries', (
+  testWidgets('app without addresses points at the build parameters', (
     tester,
   ) async {
     await tester.pumpWidget(const QtCloudConnectApp());
     await tester.pumpAndSettle();
 
+    expect(find.textContaining('未配置地址'), findsOneWidget);
+    expect(find.textContaining('QTCLOUD_CONNECT_PROVIDER_URL'), findsOneWidget);
+  });
+
+  testWidgets('app asks for login before showing memos and consensus', (
+    tester,
+  ) async {
+    final auth = AuthClient(
+      baseUrl: 'https://auth.example',
+      retryDelays: const [Duration.zero],
+      client: MockClient((request) async {
+        if (request.url.path == '/healthz') {
+          return http.Response('{"status":"ok"}', 200);
+        }
+        if (request.url.path == '/oauth/token') {
+          return http.Response('{"access_token":"token-1"}', 200);
+        }
+        return http.Response('', 404);
+      }),
+    );
+
+    await tester.pumpWidget(
+      QtCloudConnectApp(
+        providerUrl: 'https://provider.example',
+        authBaseUrl: 'https://auth.example',
+        authClient: auth,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('登录后查看备忘与共识'), findsOneWidget);
+    expect(find.text('备忘'), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const Key('login-username-field')),
+      'tester',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login-password-field')),
+      'secret',
+    );
+    await tester.tap(find.text('登录'));
+    await tester.pumpAndSettle();
+
     expect(find.text('备忘'), findsWidgets);
     expect(find.text('共识'), findsOneWidget);
-    expect(find.text('共识追溯图'), findsNothing);
   });
 
   testWidgets('navigation rail switches between memos and consensus', (
