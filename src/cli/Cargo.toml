@@ -1,6 +1,6 @@
 [package]
 name = "qtcloud-connect-cli"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 edition = "2024"
 description = "量潮沟通云命令行工具"
 authors = ["QuantTide <opensource@quanttide.com>"]
@@ -16,7 +16,7 @@ name = "qtcloud_connect_cli"
 path = "src/lib.rs"
 
 [dependencies]
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "env"] }
 chrono = "0.4"
 anyhow = "1"
 regex = "1"

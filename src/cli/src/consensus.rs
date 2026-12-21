@@ -2,8 +2,6 @@ use anyhow::{Context, Result};
 use clap::{Args, Subcommand};
 use serde::{Deserialize, Serialize};
 
-const DEFAULT_ENDPOINT: &str = "http://localhost:8000";
-
 #[derive(Args)]
 pub struct ConsensusArgs {
     #[command(subcommand)]
@@ -28,9 +26,6 @@ pub enum ConsensusCommand {
 
 #[derive(Args)]
 pub struct CreateConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000
-    #[arg(long, default_value = DEFAULT_ENDPOINT)]
-    pub endpoint: String,
     /// 共识标题
     #[arg(long)]
     pub title: String,
@@ -41,9 +36,6 @@ pub struct CreateConsensusArgs {
 
 #[derive(Args)]
 pub struct ListConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000
-    #[arg(long, default_value = DEFAULT_ENDPOINT)]
-    pub endpoint: String,
     /// 页码
     #[arg(long, default_value_t = 1)]
     pub page: usize,
@@ -54,18 +46,12 @@ pub struct ListConsensusArgs {
 
 #[derive(Args)]
 pub struct ShowConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000
-    #[arg(long, default_value = DEFAULT_ENDPOINT)]
-    pub endpoint: String,
     /// 共识 ID
     pub id: String,
 }
 
 #[derive(Args)]
 pub struct UpdateConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000
-    #[arg(long, default_value = DEFAULT_ENDPOINT)]
-    pub endpoint: String,
     /// 共识 ID
     pub id: String,
     /// 共识标题
@@ -78,9 +64,6 @@ pub struct UpdateConsensusArgs {
 
 #[derive(Args)]
 pub struct StatusConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000
-    #[arg(long, default_value = DEFAULT_ENDPOINT)]
-    pub endpoint: String,
     /// 共识 ID
     pub id: String,
 }
@@ -111,35 +94,48 @@ struct StatusConsensusRequest {
     consensus_id: String,
 }
 
-pub fn run(args: &ConsensusArgs) {
-    if let Err(err) = run_result(args) {
+/// 写操作要身份云令牌；读操作（列表与详情）公开不带令牌。
+pub fn needs_token(command: &ConsensusCommand) -> bool {
+    matches!(
+        command,
+        ConsensusCommand::Create(_)
+            | ConsensusCommand::Update(_)
+            | ConsensusCommand::Confirm(_)
+            | ConsensusCommand::Deprecate(_)
+    )
+}
+
+/// 执行共识子命令；`provider` 是数据面基址，`token` 只在写操作需要。
+pub fn run(args: &ConsensusArgs, provider: &str, token: Option<&str>) {
+    if let Err(err) = run_result(args, provider, token) {
         eprintln!("错误: {err:#}");
         std::process::exit(1);
     }
 }
 
-fn run_result(args: &ConsensusArgs) -> Result<()> {
+fn run_result(args: &ConsensusArgs, provider: &str, token: Option<&str>) -> Result<()> {
     let client = ureq::agent();
     let value = match &args.command {
         ConsensusCommand::Create(args) => post_json(
             &client,
-            endpoint_url(&args.endpoint, "/consensuses"),
+            endpoint_url(provider, "/consensuses"),
             &CreateConsensusRequest::new(args.title.clone(), args.description.clone()),
-        ),
+            token,
+        )?,
         ConsensusCommand::List(args) => {
             let path = format!(
                 "/consensuses?page={}&page_size={}",
                 args.page, args.page_size
             );
-            get_json(&client, endpoint_url(&args.endpoint, &path))
+            get_json(&client, endpoint_url(provider, &path))?
         }
         ConsensusCommand::Show(args) => get_json(
             &client,
-            endpoint_url(&args.endpoint, &format!("/consensuses/{}", args.id)),
-        ),
+            endpoint_url(provider, &format!("/consensuses/{}", args.id)),
+        )?,
         ConsensusCommand::Update(args) => put_json(
             &client,
-            endpoint_url(&args.endpoint, &format!("/consensuses/{}", args.id)),
+            endpoint_url(provider, &format!("/consensuses/{}", args.id)),
             &UpdateConsensusRequest {
                 title: args.title.clone(),
                 description: match args.description.as_deref() {
@@ -147,28 +143,31 @@ fn run_result(args: &ConsensusArgs) -> Result<()> {
                     None => {
                         let current = get_json(
                             &client,
-                            endpoint_url(&args.endpoint, &format!("/consensuses/{}", args.id)),
+                            endpoint_url(provider, &format!("/consensuses/{}", args.id)),
                         )?;
                         merge_update_description(&current, None)?
                     }
                 },
             },
-        ),
+            token,
+        )?,
         ConsensusCommand::Confirm(args) => post_json(
             &client,
-            endpoint_url(&args.endpoint, "/consensuses/confirm"),
+            endpoint_url(provider, "/consensuses/confirm"),
             &StatusConsensusRequest {
                 consensus_id: args.id.clone(),
             },
-        ),
+            token,
+        )?,
         ConsensusCommand::Deprecate(args) => post_json(
             &client,
-            endpoint_url(&args.endpoint, "/consensuses/deprecate"),
+            endpoint_url(provider, "/consensuses/deprecate"),
             &StatusConsensusRequest {
                 consensus_id: args.id.clone(),
             },
-        ),
-    }?;
+            token,
+        )?,
+    };
 
     println!(
         "{}",
@@ -193,33 +192,34 @@ fn merge_update_description(
 }
 
 fn get_json(client: &ureq::Agent, url: String) -> Result<serde_json::Value> {
-    handle_response(with_auth(client.get(&url)).call())
+    handle_response(client.get(&url).call())
 }
 
 fn post_json<T: Serialize>(
     client: &ureq::Agent,
     url: String,
     body: &T,
+    token: Option<&str>,
 ) -> Result<serde_json::Value> {
-    handle_response(with_auth(client.post(&url)).send_json(serde_json::to_value(body)?))
+    handle_response(with_auth(client.post(&url), token)?.send_json(serde_json::to_value(body)?))
 }
 
 fn put_json<T: Serialize>(
     client: &ureq::Agent,
     url: String,
     body: &T,
+    token: Option<&str>,
 ) -> Result<serde_json::Value> {
-    handle_response(with_auth(client.put(&url)).send_json(serde_json::to_value(body)?))
+    handle_response(with_auth(client.put(&url), token)?.send_json(serde_json::to_value(body)?))
 }
 
-fn with_auth(request: ureq::Request) -> ureq::Request {
-    let token = std::env::var("CONNECT_AUTH_TOKEN").unwrap_or_default();
-    let token = token.trim();
+/// 写请求带 `Authorization: Bearer`；没令牌直接报错，不发注定 401 的请求。
+fn with_auth(request: ureq::Request, token: Option<&str>) -> Result<ureq::Request> {
+    let token = token.unwrap_or("").trim();
     if token.is_empty() {
-        request
-    } else {
-        request.set("Authorization", &format!("Bearer {token}"))
+        anyhow::bail!("写操作要身份云令牌，先跑 qtcloud-auth login 登录身份云");
     }
+    Ok(request.set("Authorization", &format!("Bearer {token}")))
 }
 
 fn handle_response(
@@ -270,8 +270,8 @@ mod tests {
     #[test]
     fn endpoint_url_trims_duplicate_slashes() {
         assert_eq!(
-            endpoint_url("http://localhost:8000/", "/consensuses"),
-            "http://localhost:8000/consensuses"
+            endpoint_url("https://api.quanttide.com/qtcloud-connect/", "/consensuses"),
+            "https://api.quanttide.com/qtcloud-connect/consensuses"
         );
     }
 
@@ -297,8 +297,6 @@ mod tests {
             "共识页面上线",
             "--description",
             "Studio 可访问共识追溯图",
-            "--endpoint",
-            "http://localhost:8000",
         ])
         .unwrap();
 
@@ -309,9 +307,16 @@ mod tests {
                     create.description.as_deref(),
                     Some("Studio 可访问共识追溯图")
                 );
-                assert_eq!(create.endpoint, "http://localhost:8000");
             }
             _ => panic!("expected create command"),
         }
+    }
+
+    #[test]
+    fn write_without_token_fails_before_sending() {
+        let agent = ureq::agent();
+        let request = agent.post("http://example.invalid/consensuses");
+        let err = with_auth(request, None).unwrap_err();
+        assert!(err.to_string().contains("qtcloud-auth login"));
     }
 }

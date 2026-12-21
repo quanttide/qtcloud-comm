@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [0.1.0-rc.2] - 2026-12-21
+
+### Changed
+
+- 数据面默认地址改为生产网关 `https://api.quanttide.com/qtcloud-connect`；用全局 `--provider` 或 `QTCLOUD_CONNECT_PROVIDER_URL` 覆盖，移除子命令级 `--endpoint`。
+- 写操作令牌改从身份云共享凭据文件按身份云地址取（`~/.config/quanttide/credentials.json`，`QTCLOUD_CREDENTIALS` 可改；`--auth` 或 `QTCLOUD_CONNECT_AUTH_URL` 指定地址，默认 `https://api.quanttide.com/qtcloud-auth`），先跑 `qtcloud-auth login` 登录；移除 `CONNECT_AUTH_TOKEN` 环境变量。
+- 读操作（`list` / `show`）不带令牌；写操作取不到令牌直接报错，不静默降级成匿名写入。
+
 ## [0.1.0-rc.1] - 2026-08-29
 
 ### Added
