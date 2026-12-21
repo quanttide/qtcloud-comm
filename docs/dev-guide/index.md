@@ -35,7 +35,7 @@ v0.2 起做四件事：
 - 摄取与映射（待建）：读镜像或行数据，按来源 id 幂等写入 Message，保留平台引用；先做成批处理工具，可挂 CLI，不进入 Provider 在线路径。
 - Provider：Message、Consensus、Relation、ConsensusGraph 的持久化与 HTTP API，是事实源。
 - CLI：共识创建、查询、确认与废弃，兼作批处理与脚本入口。
-- Studio：共识图、节点编辑与人工确认。
+- Studio：备忘与共识图两个页面，共识图支持节点编辑与人工确认。
 - 业务层：qtrecurit 等消费共识与消息，产出报告、话术与推荐。
 
 数据流一句话：适配层取数，摄取向领域模型，Provider 持久化，CLI 与 Studio 操作确认，业务层产出。
@@ -71,7 +71,7 @@ Rust、clap 与 ureq。移除飞书能力后保留 `consensus`；若摄取放这
 
 ### Studio
 
-Flutter。共识追溯页面与白板，通过 `CONNECT_PROVIDER_ENDPOINT` 取数。静态产物不携带服务令牌，公网部署由网关完成用户认证。
+Flutter。备忘页面与共识追溯页面，通过 `CONNECT_PROVIDER_ENDPOINT` 取数；页面结构与读到的接口见 [Studio 页面参考](../api-references/studio.md)。静态产物不携带服务令牌，公网部署由网关完成用户认证。
 
 ## 开发
 
@@ -118,4 +118,5 @@ CLI 通过 `cli/*` 标签发布，移除飞书能力属于破坏性变更，走 
 - [飞书功能废弃与移除](feishu-removal.md)
 - [开发者指南概览](README.md)
 - [Provider API](../api-references/provider.md)
+- [Studio 页面参考](../api-references/studio.md)
 - [用户指南](../user-guide/index.md)

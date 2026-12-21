@@ -53,57 +53,35 @@ class _ConsensusTraceabilityScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Row(
-          children: [
-            NavigationRail(
-              selectedIndex: 0,
-              labelType: NavigationRailLabelType.all,
-              destinations: const [
-                NavigationRailDestination(
-                  icon: Icon(Icons.account_tree_outlined),
-                  selectedIcon: Icon(Icons.account_tree),
-                  label: Text('共识'),
-                ),
-              ],
-            ),
-            const VerticalDivider(width: 1),
-            Expanded(
-              child: FutureBuilder<ConsensusGraph>(
-                future: _graphFuture,
-                builder: (context, snapshot) {
-                  final graph = _visibleGraph(snapshot.data);
-                  return _ConsensusSurface(
-                    graph: graph,
-                    selectedId: _selectedId,
-                    isLoading:
-                        snapshot.connectionState == ConnectionState.waiting,
-                    error:
-                        _error ?? (snapshot.hasError ? snapshot.error : null),
-                    isSaving: _isSaving,
-                    nodePositions: _nodePositionsByGraph[graph?.id] ?? const {},
-                    canAddExistingConsensus: !_isLocal,
-                    graphs: _graphs,
-                    selectedGraphId: _selectedGraphId,
-                    canManageGraphs: !_isLocal,
-                    onRefresh: _refresh,
-                    onSelectGraph: _selectGraph,
-                    onCreateGraph: _createGraph,
-                    onSelect: (id) => setState(() => _selectedId = id),
-                    onMoveNode: _setNodePosition,
-                    onPersistNodePosition: _persistNodePosition,
-                    onAddConsensus: _addConsensus,
-                    onAddExistingConsensus: _addExistingConsensus,
-                    onEditConsensus: _editSelectedConsensus,
-                    onAddRelation: _addRelation,
-                    onRemoveNode: _removeSelectedNode,
-                    onRemoveEdge: _removeEdge,
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
+      body: FutureBuilder<ConsensusGraph>(
+        future: _graphFuture,
+        builder: (context, snapshot) {
+          final graph = _visibleGraph(snapshot.data);
+          return _ConsensusSurface(
+            graph: graph,
+            selectedId: _selectedId,
+            isLoading: snapshot.connectionState == ConnectionState.waiting,
+            error: _error ?? (snapshot.hasError ? snapshot.error : null),
+            isSaving: _isSaving,
+            nodePositions: _nodePositionsByGraph[graph?.id] ?? const {},
+            canAddExistingConsensus: !_isLocal,
+            graphs: _graphs,
+            selectedGraphId: _selectedGraphId,
+            canManageGraphs: !_isLocal,
+            onRefresh: _refresh,
+            onSelectGraph: _selectGraph,
+            onCreateGraph: _createGraph,
+            onSelect: (id) => setState(() => _selectedId = id),
+            onMoveNode: _setNodePosition,
+            onPersistNodePosition: _persistNodePosition,
+            onAddConsensus: _addConsensus,
+            onAddExistingConsensus: _addExistingConsensus,
+            onEditConsensus: _editSelectedConsensus,
+            onAddRelation: _addRelation,
+            onRemoveNode: _removeSelectedNode,
+            onRemoveEdge: _removeEdge,
+          );
+        },
       ),
     );
   }
@@ -335,10 +313,7 @@ class _ConsensusTraceabilityScreenState
         title: draft.title,
         description: draft.description,
       );
-      return _apiClient.addNode(
-        graphId: graph.id,
-        consensusId: consensus.id,
-      );
+      return _apiClient.addNode(graphId: graph.id, consensusId: consensus.id);
     });
   }
 
@@ -371,10 +346,7 @@ class _ConsensusTraceabilityScreenState
         return;
       }
       await _runMutation(
-        () => _apiClient.addNode(
-          graphId: graph.id,
-          consensusId: consensusId,
-        ),
+        () => _apiClient.addNode(graphId: graph.id, consensusId: consensusId),
       );
     } catch (error) {
       if (mounted) {
@@ -488,10 +460,7 @@ class _ConsensusTraceabilityScreenState
           updatedAt: now,
         );
       }
-      return _apiClient.removeNode(
-        graphId: graph.id,
-        consensusId: selected.id,
-      );
+      return _apiClient.removeNode(graphId: graph.id, consensusId: selected.id);
     });
     if (mounted) {
       setState(() => _selectedId = null);
@@ -513,10 +482,7 @@ class _ConsensusTraceabilityScreenState
           updatedAt: DateTime.now().toUtc().toIso8601String(),
         );
       }
-      return _apiClient.removeEdge(
-        graphId: graph.id,
-        relationId: edge.id,
-      );
+      return _apiClient.removeEdge(graphId: graph.id, relationId: edge.id);
     });
   }
 
@@ -999,25 +965,23 @@ class _GraphCanvasState extends State<_GraphCanvas> {
         };
         final rightEdge = logicalPositions.values.fold(
           _GraphCanvas.minimumCanvasSize.width,
-          (value, position) =>
-              math.max(
-                value,
-                position.dx +
-                    canvasOrigin.dx +
-                    _GraphCanvas.nodeSize.width +
-                    _GraphCanvas.canvasPadding,
-              ),
+          (value, position) => math.max(
+            value,
+            position.dx +
+                canvasOrigin.dx +
+                _GraphCanvas.nodeSize.width +
+                _GraphCanvas.canvasPadding,
+          ),
         );
         final bottomEdge = logicalPositions.values.fold(
           _GraphCanvas.minimumCanvasSize.height,
-          (value, position) =>
-              math.max(
-                value,
-                position.dy +
-                    canvasOrigin.dy +
-                    _GraphCanvas.nodeSize.height +
-                    _GraphCanvas.canvasPadding,
-              ),
+          (value, position) => math.max(
+            value,
+            position.dy +
+                canvasOrigin.dy +
+                _GraphCanvas.nodeSize.height +
+                _GraphCanvas.canvasPadding,
+          ),
         );
         final canvasSize = Size(
           math.max(rightEdge, constraints.maxWidth).toDouble(),
@@ -1140,7 +1104,11 @@ class _GraphCanvasState extends State<_GraphCanvas> {
     _transformationController.value = Matrix4.identity();
   }
 
-  void _startNodeDrag(String id, PointerDownEvent event, Offset logicalPosition) {
+  void _startNodeDrag(
+    String id,
+    PointerDownEvent event,
+    Offset logicalPosition,
+  ) {
     if (_draggingPointer != null) {
       return;
     }

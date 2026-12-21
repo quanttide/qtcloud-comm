@@ -2,16 +2,84 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qtcloud_connect_studio/main.dart';
 import 'package:qtcloud_connect_studio/models/consensus.dart';
+import 'package:qtcloud_connect_studio/models/memo.dart';
 import 'package:qtcloud_connect_studio/screens/consensus_traceability_screen.dart';
+import 'package:qtcloud_connect_studio/screens/memo_screen.dart';
+import 'package:qtcloud_connect_studio/screens/studio_home_shell.dart';
 import 'package:qtcloud_connect_studio/services/consensus_api.dart';
 
 void main() {
-  testWidgets('app opens on consensus traceability surface', (tester) async {
+  testWidgets('app opens on the memo surface with both nav entries', (
+    tester,
+  ) async {
     await tester.pumpWidget(const QtCloudConnectApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('备忘'), findsWidgets);
+    expect(find.text('共识'), findsOneWidget);
+    expect(find.text('共识追溯图'), findsNothing);
+  });
+
+  testWidgets('navigation rail switches between memos and consensus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StudioHomeShell(
+          memoScreen: MemoScreen(
+            loadMemos: (_) async => const [
+              Memo(
+                id: 'memo-1',
+                title: '支付超时处理方案',
+                participants: ['user-laozhang', 'user-xiaolin'],
+                sourceMessageIds: ['msg-1'],
+                createdAt: '2026-08-24T02:03:00Z',
+                updatedAt: '2026-08-24T02:03:00Z',
+              ),
+            ],
+            loadLineage: (memoId) async => const MemoLineage(
+              memoId: 'memo-1',
+              sourceMessages: [
+                Message(
+                  id: 'msg-1',
+                  content: '支付失败的时候，用户应该能一键重试。',
+                  type: 'user',
+                  createdAt: '2026-08-24T01:17:00Z',
+                ),
+              ],
+            ),
+          ),
+          consensusScreen: ConsensusTraceabilityScreen(
+            loadConsensuses: () async => const [
+              Consensus(
+                id: 'c1',
+                title: 'CLI 可以记录真实共识',
+                description: 'Provider 持久化后 Studio 展示。',
+                createdAt: '2026-08-29T10:00:00Z',
+                updatedAt: '2026-08-29T10:00:00Z',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('支付超时处理方案'), findsWidgets);
+    expect(find.text('尚未收口，暂无可追溯结论。'), findsOneWidget);
+
+    await tester.tap(find.text('共识'));
+    await tester.pumpAndSettle();
 
     expect(find.text('共识追溯图'), findsOneWidget);
-    expect(find.text('消息'), findsNothing);
-    expect(find.text('备忘'), findsNothing);
+    expect(find.text('CLI 可以记录真实共识'), findsOneWidget);
+    expect(find.text('支付超时处理方案'), findsNothing);
+
+    await tester.tap(find.text('备忘'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('支付超时处理方案'), findsWidgets);
+    expect(find.text('共识追溯图'), findsNothing);
   });
 
   testWidgets('consensus screen renders provider data', (tester) async {
@@ -67,35 +135,36 @@ void main() {
     expect(find.byTooltip('添加关联'), findsOneWidget);
   });
 
-  testWidgets('adding a consensus closes the dialog before updating the graph', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ConsensusTraceabilityScreen(
-          loadConsensuses: () async => const [
-            Consensus(
-              id: 'c1',
-              title: '已有共识',
-              description: '已有描述。',
-              createdAt: '2026-08-29T10:00:00Z',
-              updatedAt: '2026-08-29T10:00:00Z',
-            ),
-          ],
+  testWidgets(
+    'adding a consensus closes the dialog before updating the graph',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConsensusTraceabilityScreen(
+            loadConsensuses: () async => const [
+              Consensus(
+                id: 'c1',
+                title: '已有共识',
+                description: '已有描述。',
+                createdAt: '2026-08-29T10:00:00Z',
+                updatedAt: '2026-08-29T10:00:00Z',
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('添加共识'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, '新增共识');
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加共识'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '新增共识');
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('新增共识'), findsOneWidget);
-    expect(find.text('已有共识'), findsOneWidget);
-  });
+      expect(find.text('新增共识'), findsOneWidget);
+      expect(find.text('已有共识'), findsOneWidget);
+    },
+  );
 
   testWidgets('graph canvas exposes a wider zoom range and zoom controls', (
     tester,
@@ -322,44 +391,43 @@ void main() {
     },
   );
 
-  testWidgets(
-    'dragging a node can move beyond the left workspace padding',
-    (tester) async {
-      const graph = ConsensusGraph(
-        id: 'left-graph',
-        name: '自由拖动',
-        description: '节点可以移动到初始左侧边界之外。',
-        nodes: [
-          Consensus(
-            id: 'left-node',
-            title: '可向左移动的节点',
-            description: '拖动后应保留负坐标。',
-            createdAt: '2026-08-29T10:00:00Z',
-            updatedAt: '2026-08-29T10:00:00Z',
-          ),
-        ],
-        edges: [],
-        createdAt: '2026-08-29T10:00:00Z',
-        updatedAt: '2026-08-29T10:00:00Z',
-      );
-      final api = _GraphApiClient(const [graph]);
+  testWidgets('dragging a node can move beyond the left workspace padding', (
+    tester,
+  ) async {
+    const graph = ConsensusGraph(
+      id: 'left-graph',
+      name: '自由拖动',
+      description: '节点可以移动到初始左侧边界之外。',
+      nodes: [
+        Consensus(
+          id: 'left-node',
+          title: '可向左移动的节点',
+          description: '拖动后应保留负坐标。',
+          createdAt: '2026-08-29T10:00:00Z',
+          updatedAt: '2026-08-29T10:00:00Z',
+        ),
+      ],
+      edges: [],
+      createdAt: '2026-08-29T10:00:00Z',
+      updatedAt: '2026-08-29T10:00:00Z',
+    );
+    final api = _GraphApiClient(const [graph]);
 
-      await tester.pumpWidget(
-        MaterialApp(home: ConsensusTraceabilityScreen(apiClient: api)),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      MaterialApp(home: ConsensusTraceabilityScreen(apiClient: api)),
+    );
+    await tester.pumpAndSettle();
 
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.text('可向左移动的节点')),
-      );
-      await gesture.moveBy(const Offset(-400, 0));
-      await gesture.up();
-      await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('可向左移动的节点')),
+    );
+    await gesture.moveBy(const Offset(-400, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
 
-      expect(api.positionUpdates, hasLength(1));
-      expect(api.positionUpdates.single.x, lessThan(0));
-    },
-  );
+    expect(api.positionUpdates, hasLength(1));
+    expect(api.positionUpdates.single.x, lessThan(0));
+  });
 
   testWidgets('failed position save restores the previous visible position', (
     tester,

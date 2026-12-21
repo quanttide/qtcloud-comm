@@ -3,12 +3,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/consensus.dart';
+import '../models/memo.dart';
 
 class ConsensusApiClient {
-  ConsensusApiClient({
-    this.endpoint = defaultEndpoint,
-    http.Client? client,
-  }) : _client = client ?? _defaultClient;
+  ConsensusApiClient({this.endpoint = defaultEndpoint, http.Client? client})
+    : _client = client ?? _defaultClient;
 
   static const defaultEndpoint = String.fromEnvironment(
     'CONNECT_PROVIDER_ENDPOINT',
@@ -51,6 +50,48 @@ class ConsensusApiClient {
     }
 
     return List.unmodifiable(consensuses);
+  }
+
+  Future<List<Memo>> listMemos({String? status}) async {
+    const pageSize = 100;
+    final memos = <Memo>[];
+    var page = 1;
+
+    while (true) {
+      final statusQuery = status == null || status.isEmpty
+          ? ''
+          : '&status=${Uri.encodeQueryComponent(status)}';
+      final decoded = await _request(
+        'GET',
+        '/memos?page=$page&page_size=$pageSize$statusQuery',
+      );
+      final items = switch (decoded['items']) {
+        final List<dynamic> values => values,
+        _ => throw const FormatException('Unexpected memo response'),
+      };
+      memos.addAll(
+        items
+            .whereType<Map<String, dynamic>>()
+            .map(Memo.fromJson)
+            .where((item) => item.id.isNotEmpty && item.title.isNotEmpty),
+      );
+
+      final total = (decoded['total'] as num?)?.toInt();
+      if (total == null ||
+          memos.length >= total ||
+          items.isEmpty ||
+          items.length < pageSize) {
+        break;
+      }
+      page++;
+    }
+
+    return List.unmodifiable(memos);
+  }
+
+  Future<MemoLineage> memoLineage(String memoId) async {
+    final decoded = await _request('GET', '/memos/$memoId/lineage');
+    return MemoLineage.fromJson(decoded);
   }
 
   Future<List<ConsensusGraph>> listGraphs() async {
