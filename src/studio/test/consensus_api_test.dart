@@ -33,7 +33,7 @@ void main() {
     });
 
     final api = ConsensusApiClient(
-      endpoint: 'http://provider.test/api',
+      endpoint: 'http://provider.test',
       client: client,
     );
 

@@ -8,11 +8,11 @@ Flutter 工作台，当前默认入口是共识追溯页面。
 
 ```bash
 flutter pub get
-flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000/api
+flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000
 ```
 
-`CONNECT_PROVIDER_ENDPOINT` 默认值为 `http://localhost:8000/api`。生产环境部署到
-`https://studio.connect.cloud.quanttide.com` 时，需要确保 Provider 的 CORS 白名单包含该来源。Studio 是静态 Web 产物，不能将 `CONNECT_AUTH_TOKEN` 编入浏览器；公网用户级认证和 Provider 服务令牌应由网关或反向代理处理。
+`CONNECT_PROVIDER_ENDPOINT` 默认值为 `http://localhost:8000`。生产环境部署到
+`https://studio.connect.cloud.quanttide.com` 时，需要确保 Provider 的 CORS 白名单包含该来源。Studio 是静态 Web 产物，不携带任何令牌；Provider 打开写入鉴权（`QTCLOUD_CONNECT_AUTH=on`）后，写入需由网关或反向代理带用户凭据。
 
 ## 验证
 

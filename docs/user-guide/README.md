@@ -27,7 +27,7 @@ qtcloud-connect consensus deprecate <consensus-id>
 
 ## 注意事项
 
-- 默认 Provider 地址是 `http://localhost:8000/api`，可通过 `--endpoint` 覆盖。
+- 默认 Provider 地址是 `http://localhost:8000`，可通过 `--endpoint` 覆盖。
 - Studio 默认读取同一个 Provider 地址，可通过 `--dart-define=CONNECT_PROVIDER_ENDPOINT=...` 覆盖。
 - 公网环境的认证、HTTPS 和限流由部署网关提供；v0.1 Provider 不内置登录。
 

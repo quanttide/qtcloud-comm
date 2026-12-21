@@ -8,19 +8,35 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/quanttide/qtcloud-connect/provider/internal/store"
+	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/identity"
+	"github.com/quanttide/quanttide-core-toolkit/packages/go/pkg/httpx"
+
+	"github.com/quanttide/qtcloud-connect/provider/internal/config"
+	"github.com/quanttide/qtcloud-connect/provider/internal/storage"
 )
 
 func newTestRouter(t *testing.T) http.Handler {
 	t.Helper()
+	return newRouterWithAuth(t, nil, true)
+}
 
-	s, err := store.New(store.Config{Driver: "file", Path: t.TempDir()})
+// newRouterWithAuth 按生产装配拼出路由：处理器注册 + CORS + 健康检查。
+func newRouterWithAuth(t *testing.T, auth *identity.Client, authOff bool) http.Handler {
+	t.Helper()
+
+	s, err := storage.New(storage.Config{Driver: "file", Path: t.TempDir()})
 	if err != nil {
 		t.Fatalf("new storage: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
 
-	return NewRouter(s)
+	mux := http.NewServeMux()
+	Register(mux, s, auth, authOff)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	})
+	return httpx.CORS{AllowedOrigins: config.Load().AllowedOrigins}.Middleware(mux)
 }
 
 func doJSON(t *testing.T, router http.Handler, method string, path string, body any) *httptest.ResponseRecorder {
@@ -50,12 +66,12 @@ func doJSONWithHeaders(t *testing.T, router http.Handler, method string, path st
 func TestConsensusCreateListAndGetFollowSpec(t *testing.T) {
 	router := newTestRouter(t)
 
-	create := doJSON(t, router, http.MethodPost, "/api/consensuses", map[string]string{
+	create := doJSON(t, router, http.MethodPost, "/consensuses", map[string]string{
 		"title":       "Studio 优先展示共识追溯页面",
 		"description": "v0.1 验收先打通 CLI 写入、Provider 持久化、Studio 展示。",
 	})
 	if create.Code != http.StatusCreated {
-		t.Fatalf("POST /api/consensuses status = %d, body = %s", create.Code, create.Body.String())
+		t.Fatalf("POST /consensuses status = %d, body = %s", create.Code, create.Body.String())
 	}
 
 	var created struct {
@@ -79,9 +95,9 @@ func TestConsensusCreateListAndGetFollowSpec(t *testing.T) {
 		t.Fatalf("created title = %q", created.Title)
 	}
 
-	list := doJSON(t, router, http.MethodGet, "/api/consensuses", nil)
+	list := doJSON(t, router, http.MethodGet, "/consensuses", nil)
 	if list.Code != http.StatusOK {
-		t.Fatalf("GET /api/consensuses status = %d, body = %s", list.Code, list.Body.String())
+		t.Fatalf("GET /consensuses status = %d, body = %s", list.Code, list.Body.String())
 	}
 	var listed struct {
 		Items    []map[string]any `json:"items"`
@@ -99,9 +115,9 @@ func TestConsensusCreateListAndGetFollowSpec(t *testing.T) {
 		t.Fatalf("listed title = %v", listed.Items[0]["title"])
 	}
 
-	get := doJSON(t, router, http.MethodGet, "/api/consensuses/"+created.ID, nil)
+	get := doJSON(t, router, http.MethodGet, "/consensuses/"+created.ID, nil)
 	if get.Code != http.StatusOK {
-		t.Fatalf("GET /api/consensuses/{id} status = %d, body = %s", get.Code, get.Body.String())
+		t.Fatalf("GET /consensuses/{id} status = %d, body = %s", get.Code, get.Body.String())
 	}
 	var found struct {
 		ID    string `json:"id"`
@@ -118,19 +134,30 @@ func TestConsensusCreateListAndGetFollowSpec(t *testing.T) {
 func TestCreateConsensusRejectsEmptyTitle(t *testing.T) {
 	router := newTestRouter(t)
 
-	rec := doJSON(t, router, http.MethodPost, "/api/consensuses", map[string]string{
+	rec := doJSON(t, router, http.MethodPost, "/consensuses", map[string]string{
 		"description": "缺少标题不能形成可读共识。",
 	})
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("POST /api/consensuses status = %d, body = %s", rec.Code, rec.Body.String())
+		t.Fatalf("POST /consensuses status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 }
 
-func TestAuthTokenProtectsAPIWhenConfigured(t *testing.T) {
-	t.Setenv("CONNECT_AUTH_TOKEN", "test-secret")
-	router := newTestRouter(t)
+func TestWriteEndpointsRequireLoginWhenAuthEnabled(t *testing.T) {
+	const token = "user-token"
 
-	unauthorized := doJSON(t, router, http.MethodPost, "/api/consensuses", map[string]string{
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/userinfo" || r.Header.Get("Authorization") != "Bearer "+token {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":"invalid_token"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"sub":"u1","username":"tester"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	router := newRouterWithAuth(t, identity.New(srv.URL), false)
+
+	unauthorized := doJSON(t, router, http.MethodPost, "/consensuses", map[string]string{
 		"title": "未授权写入",
 	})
 	if unauthorized.Code != http.StatusUnauthorized {
@@ -144,12 +171,18 @@ func TestAuthTokenProtectsAPIWhenConfigured(t *testing.T) {
 		t,
 		router,
 		http.MethodPost,
-		"/api/consensuses",
+		"/consensuses",
 		map[string]string{"title": "授权写入"},
-		map[string]string{"Authorization": "Bearer test-secret"},
+		map[string]string{"Authorization": "Bearer " + token},
 	)
 	if authorized.Code != http.StatusCreated {
 		t.Fatalf("authorized POST status = %d, body = %s", authorized.Code, authorized.Body.String())
+	}
+
+	// 读接口公开，不要求登录。
+	list := doJSON(t, router, http.MethodGet, "/consensuses", nil)
+	if list.Code != http.StatusOK {
+		t.Fatalf("public GET status = %d, body = %s", list.Code, list.Body.String())
 	}
 
 	health := httptest.NewRecorder()
@@ -158,7 +191,7 @@ func TestAuthTokenProtectsAPIWhenConfigured(t *testing.T) {
 		t.Fatalf("health status = %d, body = %s", health.Code, health.Body.String())
 	}
 
-	optionsReq := httptest.NewRequest(http.MethodOptions, "/api/consensuses", nil)
+	optionsReq := httptest.NewRequest(http.MethodOptions, "/consensuses", nil)
 	optionsReq.Header.Set("Origin", "https://studio.connect.cloud.quanttide.com")
 	optionsReq.Header.Set("Access-Control-Request-Method", http.MethodPost)
 	options := httptest.NewRecorder()
@@ -175,34 +208,34 @@ func TestConsensusListHandlesOversizedPage(t *testing.T) {
 		t,
 		router,
 		http.MethodGet,
-		"/api/consensuses?page=9223372036854775807&page_size=2",
+		"/consensuses?page=9223372036854775807&page_size=2",
 		nil,
 	)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /api/consensuses status = %d, body = %s", rec.Code, rec.Body.String())
+		t.Fatalf("GET /consensuses status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 }
 
 func TestConsensusListCapsOversizedPageSize(t *testing.T) {
 	router := newTestRouter(t)
 
-	create := doJSON(t, router, http.MethodPost, "/api/consensuses", map[string]string{
+	create := doJSON(t, router, http.MethodPost, "/consensuses", map[string]string{
 		"title":       "分页边界共识",
 		"description": "用于覆盖极大 page_size 的列表请求。",
 	})
 	if create.Code != http.StatusCreated {
-		t.Fatalf("POST /api/consensuses status = %d, body = %s", create.Code, create.Body.String())
+		t.Fatalf("POST /consensuses status = %d, body = %s", create.Code, create.Body.String())
 	}
 
 	rec := doJSON(
 		t,
 		router,
 		http.MethodGet,
-		"/api/consensuses?page=2&page_size=9223372036854775807",
+		"/consensuses?page=2&page_size=9223372036854775807",
 		nil,
 	)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /api/consensuses status = %d, body = %s", rec.Code, rec.Body.String())
+		t.Fatalf("GET /consensuses status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 
 	var listed struct {
@@ -221,14 +254,14 @@ func TestConsensusPreflightAllowsStudioOrigin(t *testing.T) {
 	t.Setenv("CONNECT_ALLOWED_ORIGINS", "")
 	router := newTestRouter(t)
 
-	req := httptest.NewRequest(http.MethodOptions, "/api/consensuses", nil)
+	req := httptest.NewRequest(http.MethodOptions, "/consensuses", nil)
 	req.Header.Set("Origin", "https://studio.connect.cloud.quanttide.com")
 	req.Header.Set("Access-Control-Request-Method", http.MethodGet)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusNoContent {
-		t.Fatalf("OPTIONS /api/consensuses status = %d", rec.Code)
+		t.Fatalf("OPTIONS /consensuses status = %d", rec.Code)
 	}
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://studio.connect.cloud.quanttide.com" {
 		t.Fatalf("Access-Control-Allow-Origin = %q", got)
@@ -242,14 +275,14 @@ func TestConsensusPreflightRejectsDisallowedOrigin(t *testing.T) {
 	t.Setenv("CONNECT_ALLOWED_ORIGINS", "https://studio.connect.cloud.quanttide.com")
 	router := newTestRouter(t)
 
-	req := httptest.NewRequest(http.MethodOptions, "/api/consensuses", nil)
+	req := httptest.NewRequest(http.MethodOptions, "/consensuses", nil)
 	req.Header.Set("Origin", "https://evil.example")
 	req.Header.Set("Access-Control-Request-Method", http.MethodGet)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusForbidden {
-		t.Fatalf("OPTIONS /api/consensuses status = %d", rec.Code)
+		t.Fatalf("OPTIONS /consensuses status = %d", rec.Code)
 	}
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
 		t.Fatalf("Access-Control-Allow-Origin = %q", got)
@@ -261,7 +294,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 
 	consensusIDs := make([]string, 0, 3)
 	for _, title := range []string{"发现问题", "评估方案", "回归通过"} {
-		rec := doJSON(t, router, http.MethodPost, "/api/consensuses", map[string]string{
+		rec := doJSON(t, router, http.MethodPost, "/consensuses", map[string]string{
 			"title": title,
 		})
 		if rec.Code != http.StatusCreated {
@@ -277,7 +310,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		consensusIDs = append(consensusIDs, created.ID)
 	}
 
-	graphResponse := doJSON(t, router, http.MethodPost, "/api/consensus-graphs", map[string]string{
+	graphResponse := doJSON(t, router, http.MethodPost, "/consensus-graphs", map[string]string{
 		"name":        "支付超时处理",
 		"description": "记录问题、决策和验证之间的演进链路。",
 	})
@@ -297,7 +330,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 			t,
 			router,
 			http.MethodPost,
-			"/api/consensus-graphs/"+graphCreated.ID+"/nodes",
+			"/consensus-graphs/"+graphCreated.ID+"/nodes",
 			map[string]string{"consensus_id": consensusID},
 		)
 		if rec.Code != http.StatusOK {
@@ -307,7 +340,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 
 	relationIDs := make([]string, 0, 2)
 	for index, relationType := range []string{"前置条件", "验证"} {
-		rec := doJSON(t, router, http.MethodPost, "/api/consensus-relations", map[string]string{
+		rec := doJSON(t, router, http.MethodPost, "/consensus-relations", map[string]string{
 			"from":          consensusIDs[index],
 			"to":            consensusIDs[index+1],
 			"relation_type": relationType,
@@ -328,7 +361,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 			t,
 			router,
 			http.MethodPost,
-			"/api/consensus-graphs/"+graphCreated.ID+"/edges",
+			"/consensus-graphs/"+graphCreated.ID+"/edges",
 			map[string]string{"relation_id": relation.ID},
 		)
 		if rec.Code != http.StatusOK {
@@ -336,7 +369,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		}
 	}
 
-	graph := doJSON(t, router, http.MethodGet, "/api/consensus-graphs/"+graphCreated.ID, nil)
+	graph := doJSON(t, router, http.MethodGet, "/consensus-graphs/"+graphCreated.ID, nil)
 	if graph.Code != http.StatusOK {
 		t.Fatalf("get graph status = %d, body = %s", graph.Code, graph.Body.String())
 	}
@@ -358,7 +391,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		t,
 		router,
 		http.MethodGet,
-		"/api/consensuses/"+consensusIDs[1]+"/relations",
+		"/consensuses/"+consensusIDs[1]+"/relations",
 		nil,
 	)
 	if relations.Code != http.StatusOK {
@@ -374,7 +407,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		t.Fatalf("relation list total = %d", relationList.Total)
 	}
 
-	cycleEdge := doJSON(t, router, http.MethodPost, "/api/consensus-graphs/"+graphCreated.ID+"/relations", map[string]string{
+	cycleEdge := doJSON(t, router, http.MethodPost, "/consensus-graphs/"+graphCreated.ID+"/relations", map[string]string{
 		"from":          consensusIDs[2],
 		"to":            consensusIDs[0],
 		"relation_type": "反向验证",
@@ -386,7 +419,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		t,
 		router,
 		http.MethodGet,
-		"/api/consensuses/"+consensusIDs[2]+"/relations?direction=outgoing",
+		"/consensuses/"+consensusIDs[2]+"/relations?direction=outgoing",
 		nil,
 	)
 	var outgoingAfterCycleValue struct {
@@ -403,7 +436,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		t,
 		router,
 		http.MethodPut,
-		"/api/consensuses/"+consensusIDs[1],
+		"/consensuses/"+consensusIDs[1],
 		map[string]string{
 			"title":       "采用方案",
 			"description": "记录可编辑的共识节点。",
@@ -417,7 +450,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		t,
 		router,
 		http.MethodPost,
-		"/api/consensuses/confirm",
+		"/consensuses/confirm",
 		map[string]string{"consensus_id": consensusIDs[0]},
 	)
 	if confirmed.Code != http.StatusOK {
@@ -427,7 +460,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		t,
 		router,
 		http.MethodPut,
-		"/api/consensuses/"+consensusIDs[0],
+		"/consensuses/"+consensusIDs[0],
 		map[string]string{
 			"title":       "确认后不应编辑",
 			"description": "确认状态必须保持不可变。",
@@ -441,7 +474,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		t,
 		router,
 		http.MethodDelete,
-		"/api/consensus-graphs/"+graphCreated.ID+"/edges/"+relationIDs[0],
+		"/consensus-graphs/"+graphCreated.ID+"/edges/"+relationIDs[0],
 		nil,
 	)
 	if removedEdge.Code != http.StatusOK {
@@ -452,14 +485,14 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 		t,
 		router,
 		http.MethodDelete,
-		"/api/consensus-graphs/"+graphCreated.ID+"/nodes/"+consensusIDs[1],
+		"/consensus-graphs/"+graphCreated.ID+"/nodes/"+consensusIDs[1],
 		nil,
 	)
 	if removedNode.Code != http.StatusOK {
 		t.Fatalf("remove graph node status = %d, body = %s", removedNode.Code, removedNode.Body.String())
 	}
 
-	graphAfterRemoval := doJSON(t, router, http.MethodGet, "/api/consensus-graphs/"+graphCreated.ID, nil)
+	graphAfterRemoval := doJSON(t, router, http.MethodGet, "/consensus-graphs/"+graphCreated.ID, nil)
 	var graphAfterRemovalValue struct {
 		Nodes []map[string]any `json:"nodes"`
 		Edges []map[string]any `json:"edges"`
@@ -479,7 +512,7 @@ func TestConsensusGraphCanBeEditedWithArbitraryDAGLinks(t *testing.T) {
 func TestConsensusGraphNodePositionPersists(t *testing.T) {
 	router := newTestRouter(t)
 
-	created := doJSON(t, router, http.MethodPost, "/api/consensuses", map[string]string{
+	created := doJSON(t, router, http.MethodPost, "/consensuses", map[string]string{
 		"title": "拖动后的共识节点",
 	})
 	if created.Code != http.StatusCreated {
@@ -492,7 +525,7 @@ func TestConsensusGraphNodePositionPersists(t *testing.T) {
 		t.Fatalf("decode consensus: %v", err)
 	}
 
-	graphCreated := doJSON(t, router, http.MethodPost, "/api/consensus-graphs", map[string]string{
+	graphCreated := doJSON(t, router, http.MethodPost, "/consensus-graphs", map[string]string{
 		"name": "拖拽持久化",
 	})
 	if graphCreated.Code != http.StatusCreated {
@@ -509,7 +542,7 @@ func TestConsensusGraphNodePositionPersists(t *testing.T) {
 		t,
 		router,
 		http.MethodPost,
-		"/api/consensus-graphs/"+graph.ID+"/nodes",
+		"/consensus-graphs/"+graph.ID+"/nodes",
 		map[string]string{"consensus_id": consensus.ID},
 	)
 	if added.Code != http.StatusOK {
@@ -520,14 +553,14 @@ func TestConsensusGraphNodePositionPersists(t *testing.T) {
 		t,
 		router,
 		http.MethodPut,
-		"/api/consensus-graphs/"+graph.ID+"/nodes/"+consensus.ID+"/position",
+		"/consensus-graphs/"+graph.ID+"/nodes/"+consensus.ID+"/position",
 		map[string]float64{"x": 318.5, "y": 204.25},
 	)
 	if position.Code != http.StatusOK {
 		t.Fatalf("update graph node position status = %d, body = %s", position.Code, position.Body.String())
 	}
 
-	detail := doJSON(t, router, http.MethodGet, "/api/consensus-graphs/"+graph.ID, nil)
+	detail := doJSON(t, router, http.MethodGet, "/consensus-graphs/"+graph.ID, nil)
 	if detail.Code != http.StatusOK {
 		t.Fatalf("get graph status = %d, body = %s", detail.Code, detail.Body.String())
 	}
@@ -549,7 +582,7 @@ func TestConsensusGraphNodePositionPersists(t *testing.T) {
 		t,
 		router,
 		http.MethodPut,
-		"/api/consensus-graphs/"+graph.ID+"/nodes/"+consensus.ID+"/position",
+		"/consensus-graphs/"+graph.ID+"/nodes/"+consensus.ID+"/position",
 		map[string]float64{"x": 100001, "y": 0},
 	)
 	if invalid.Code != http.StatusBadRequest {
@@ -560,7 +593,7 @@ func TestConsensusGraphNodePositionPersists(t *testing.T) {
 		t,
 		router,
 		http.MethodPut,
-		"/api/consensus-graphs/"+graph.ID+"/nodes/"+consensus.ID+"/position",
+		"/consensus-graphs/"+graph.ID+"/nodes/"+consensus.ID+"/position",
 		map[string]float64{"x": 12},
 	)
 	if missing.Code != http.StatusBadRequest {
@@ -569,7 +602,7 @@ func TestConsensusGraphNodePositionPersists(t *testing.T) {
 
 	oversizedRequest := httptest.NewRequest(
 		http.MethodPut,
-		"/api/consensus-graphs/"+graph.ID+"/nodes/"+consensus.ID+"/position",
+		"/consensus-graphs/"+graph.ID+"/nodes/"+consensus.ID+"/position",
 		strings.NewReader(
 			`{"x":1,"y":2,"padding":"`+strings.Repeat("x", 2048)+`"}`,
 		),

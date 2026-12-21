@@ -1,4 +1,10 @@
-package store
+// Package storage 是 qtcloud-connect 的持久层。
+//
+// 抽象与驱动来自 quanttide-core（storage）：file 给本地与 CI，oss 给生产。
+// 集合仍按旧快照格式落盘——一个集合一个对象（{key}/{name}.json，内容是整集合
+// 的 JSON 数组），读写走 storage 的对象面，数据形状与对象键都不变，已有正本
+// 不需要迁移。
+package storage
 
 import (
 	"encoding/json"
@@ -8,6 +14,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	corestorage "github.com/quanttide/quanttide-core-toolkit/packages/go/pkg/storage"
+	_ "github.com/quanttide/quanttide-core-toolkit/packages/go/pkg/storage/oss"
 
 	"github.com/quanttide/qtcloud-connect/provider/internal/domain"
 )
@@ -19,11 +28,16 @@ var (
 	ErrMessageImmutable    = errors.New("message content is immutable")
 )
 
-// Config 是存储配置。Path 的语义随驱动变：file 是目录，oss 是桶名；Key 是 oss 的对象键前缀。
+// Config 是持久层配置。Path 的语义随驱动变：file 是目录，oss 是桶名；Key 是 oss 的对象键前缀。
 type Config struct {
 	Driver string
 	Path   string
 	Key    string
+
+	// 仅 oss 驱动使用，凭证按组织统一前缀 QTCLOUD_OSS_* 注入。
+	Endpoint        string
+	AccessKeyID     string
+	AccessKeySecret string
 }
 
 // 集合名：一个集合存成一个对象（{key}/{name}.json）。
@@ -37,39 +51,67 @@ const (
 	collectionGraphEdges         = "consensus_graph_edges"
 )
 
-// Storage 是数据存储层：接口按领域定，底层按驱动分发到 file 或 oss。
+// Storage 是数据存储层：接口按领域定，底层交给 quanttide-core 的 storage 驱动。
 type Storage struct {
-	mu      sync.RWMutex
-	backend backend
+	mu  sync.RWMutex
+	st  corestorage.Storage
+	key string // oss 对象键前缀，file 驱动恒为空
 }
 
 // New 按驱动创建存储：file 给本地与 CI，oss 给生产（凭证走 QTCLOUD_OSS_*）。
+// 未知驱动或未注册的驱动当场报错，不静默降级。
 func New(cfg Config) (*Storage, error) {
-	switch strings.ToLower(cfg.Driver) {
+	driver := strings.ToLower(strings.TrimSpace(cfg.Driver))
+	switch driver {
 	case "", "file":
-		return &Storage{backend: newFileBackend(cfg.Path)}, nil
+		driver = "file"
 	case "oss", "s3":
-		b, err := newOSSBackend(cfg.Path, cfg.Key)
-		if err != nil {
-			return nil, err
-		}
-		return &Storage{backend: b}, nil
+		driver = "oss"
 	default:
-		return nil, fmt.Errorf("未知的 store 驱动：%s", cfg.Driver)
+		return nil, fmt.Errorf("storage: 未知驱动 %q（只支持 file / oss）", cfg.Driver)
 	}
+
+	key := cfg.Key
+	if driver == "file" {
+		// file 驱动按目录落盘，不接受对象键前缀——给了会让存量数据换位置。
+		key = ""
+	}
+
+	st, err := corestorage.New(corestorage.Config{
+		Driver:          driver,
+		Path:            cfg.Path,
+		Endpoint:        cfg.Endpoint,
+		AccessKeyID:     cfg.AccessKeyID,
+		AccessKeySecret: cfg.AccessKeySecret,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &Storage{st: st, key: strings.Trim(key, "/")}, nil
+}
+
+// objectKey 把集合名映射成对象键：{key}/{name}.json。
+func (s *Storage) objectKey(name string) string {
+	if s.key == "" {
+		return name + ".json"
+	}
+	return s.key + "/" + name + ".json"
 }
 
 // load 读一个集合；集合不存在或为空时保持零值。读失败一律报错，不吞成空。
 func (s *Storage) load(name string, out any) error {
-	data, exists, err := s.backend.load(name)
-	if err != nil {
-		return fmt.Errorf("store: read %s: %w", name, err)
+	data, err := s.st.GetObject(s.objectKey(name))
+	if errors.Is(err, corestorage.ErrNotFound) {
+		return nil
 	}
-	if !exists || len(data) == 0 {
+	if err != nil {
+		return fmt.Errorf("storage: read %s: %w", name, err)
+	}
+	if len(data) == 0 {
 		return nil
 	}
 	if err := json.Unmarshal(data, out); err != nil {
-		return fmt.Errorf("store: parse %s: %w", name, err)
+		return fmt.Errorf("storage: parse %s: %w", name, err)
 	}
 	return nil
 }
@@ -78,16 +120,16 @@ func (s *Storage) load(name string, out any) error {
 func (s *Storage) save(name string, value any) error {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
-		return fmt.Errorf("store: marshal %s: %w", name, err)
+		return fmt.Errorf("storage: marshal %s: %w", name, err)
 	}
-	if err := s.backend.save(name, data); err != nil {
-		return fmt.Errorf("store: write %s: %w", name, err)
+	if err := s.st.PutObject(s.objectKey(name), data); err != nil {
+		return fmt.Errorf("storage: write %s: %w", name, err)
 	}
 	return nil
 }
 
 // Close 释放存储资源。
-func (s *Storage) Close() error { return nil }
+func (s *Storage) Close() error { return s.st.Close() }
 
 // graphNode 是图与共识的关联（含画布坐标）。
 type graphNode struct {
@@ -116,7 +158,7 @@ func (s *Storage) AddMessage(msg *domain.Message) error {
 	}
 	for _, existing := range messages {
 		if existing.ID == msg.ID {
-			return fmt.Errorf("store: messages/%s: already exists", msg.ID)
+			return fmt.Errorf("storage: messages/%s: already exists", msg.ID)
 		}
 	}
 	messages = append(messages, msg)
@@ -173,7 +215,7 @@ func (s *Storage) AddConsensus(c *domain.Consensus) error {
 	}
 	for _, existing := range consensuses {
 		if existing.ID == c.ID {
-			return fmt.Errorf("store: consensuses/%s: already exists", c.ID)
+			return fmt.Errorf("storage: consensuses/%s: already exists", c.ID)
 		}
 	}
 	consensuses = append(consensuses, c)

@@ -8,8 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/identity"
+
 	"github.com/quanttide/qtcloud-connect/provider/internal/domain"
-	"github.com/quanttide/qtcloud-connect/provider/internal/store"
+	"github.com/quanttide/qtcloud-connect/provider/internal/storage"
 )
 
 const (
@@ -20,14 +22,16 @@ const (
 	maxGraphNodePositionBytes = 1024
 )
 
-// ConsensusGraphHandler 是共识图和共识关系 API 处理器。
+// ConsensusGraphHandler 是共识图和共识关系 API 处理器：读公开，写入需登录用户。
 type ConsensusGraphHandler struct {
-	storage *store.Storage
+	storage *storage.Storage
+	auth    *identity.Client
+	authOff bool
 }
 
 // NewConsensusGraphHandler 创建新的共识图处理器。
-func NewConsensusGraphHandler(s *store.Storage) *ConsensusGraphHandler {
-	return &ConsensusGraphHandler{storage: s}
+func NewConsensusGraphHandler(s *storage.Storage, auth *identity.Client, authOff bool) *ConsensusGraphHandler {
+	return &ConsensusGraphHandler{storage: s, auth: auth, authOff: authOff}
 }
 
 type createConsensusRelationRequest struct {
@@ -61,6 +65,9 @@ type consensusRelationListResponse struct {
 
 // CreateConsensusRelation 创建共识之间的关系。
 func (h *ConsensusGraphHandler) CreateConsensusRelation(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req createConsensusRelationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, "invalid request body", http.StatusBadRequest)
@@ -85,7 +92,7 @@ func (h *ConsensusGraphHandler) CreateConsensusRelation(w http.ResponseWriter, r
 		RelationType: req.RelationType,
 	}
 	if err := h.storage.AddConsensusRelation(relation); err != nil {
-		if errors.Is(err, store.ErrConsensusGraphEdge) {
+		if errors.Is(err, storage.ErrConsensusGraphEdge) {
 			writeError(w, "relation endpoints must reference existing distinct consensuses", http.StatusBadRequest)
 			return
 		}
@@ -111,6 +118,9 @@ func (h *ConsensusGraphHandler) GetConsensusRelation(w http.ResponseWriter, r *h
 
 // DeleteConsensusRelation 删除共识关系。
 func (h *ConsensusGraphHandler) DeleteConsensusRelation(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	relation, err := h.storage.GetConsensusRelation(r.PathValue("id"))
 	if err != nil {
 		writeError(w, err.Error(), http.StatusInternalServerError)
@@ -148,6 +158,9 @@ func (h *ConsensusGraphHandler) ListConsensusRelations(w http.ResponseWriter, r 
 
 // CreateConsensusGraph 创建共识图。
 func (h *ConsensusGraphHandler) CreateConsensusGraph(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req createConsensusGraphRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, "invalid request body", http.StatusBadRequest)
@@ -196,7 +209,7 @@ func (h *ConsensusGraphHandler) ListConsensusGraphs(w http.ResponseWriter, r *ht
 func (h *ConsensusGraphHandler) GetConsensusGraph(w http.ResponseWriter, r *http.Request) {
 	graph, err := h.storage.GetConsensusGraph(r.PathValue("id"))
 	if err != nil {
-		if errors.Is(err, store.ErrConsensusGraphCycle) {
+		if errors.Is(err, storage.ErrConsensusGraphCycle) {
 			writeError(w, err.Error(), http.StatusConflict)
 			return
 		}
@@ -212,6 +225,9 @@ func (h *ConsensusGraphHandler) GetConsensusGraph(w http.ResponseWriter, r *http
 
 // UpdateConsensusGraph 更新共识图元数据。
 func (h *ConsensusGraphHandler) UpdateConsensusGraph(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req createConsensusGraphRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, "invalid request body", http.StatusBadRequest)
@@ -242,6 +258,9 @@ func (h *ConsensusGraphHandler) UpdateConsensusGraph(w http.ResponseWriter, r *h
 
 // AddConsensusGraphNode 将共识加入图。
 func (h *ConsensusGraphHandler) AddConsensusGraphNode(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req graphNodeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, "invalid request body", http.StatusBadRequest)
@@ -274,6 +293,9 @@ func (h *ConsensusGraphHandler) AddConsensusGraphNode(w http.ResponseWriter, r *
 
 // RemoveConsensusGraphNode 从图中移除共识。
 func (h *ConsensusGraphHandler) RemoveConsensusGraphNode(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	graph, err := h.storage.RemoveConsensusGraphNode(r.PathValue("id"), r.PathValue("consensus_id"))
 	if err != nil {
 		writeError(w, err.Error(), http.StatusInternalServerError)
@@ -288,6 +310,9 @@ func (h *ConsensusGraphHandler) RemoveConsensusGraphNode(w http.ResponseWriter, 
 
 // UpdateConsensusGraphNodePosition 保存图中节点的画布位置。
 func (h *ConsensusGraphHandler) UpdateConsensusGraphNodePosition(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req updateGraphNodePositionRequest
 	r.Body = http.MaxBytesReader(w, r.Body, maxGraphNodePositionBytes)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -320,6 +345,9 @@ func (h *ConsensusGraphHandler) UpdateConsensusGraphNodePosition(w http.Response
 
 // AddConsensusGraphEdge 将共识关系加入图。
 func (h *ConsensusGraphHandler) AddConsensusGraphEdge(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req graphEdgeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, "invalid request body", http.StatusBadRequest)
@@ -334,9 +362,9 @@ func (h *ConsensusGraphHandler) AddConsensusGraphEdge(w http.ResponseWriter, r *
 	graph, err := h.storage.AddConsensusGraphEdge(r.PathValue("id"), req.RelationID)
 	if err != nil {
 		switch {
-		case errors.Is(err, store.ErrConsensusGraphCycle):
+		case errors.Is(err, storage.ErrConsensusGraphCycle):
 			writeError(w, "edge would create a cycle", http.StatusConflict)
-		case errors.Is(err, store.ErrConsensusGraphEdge):
+		case errors.Is(err, storage.ErrConsensusGraphEdge):
 			writeError(w, "relation endpoints must both be graph nodes", http.StatusBadRequest)
 		default:
 			writeError(w, err.Error(), http.StatusInternalServerError)
@@ -387,9 +415,9 @@ func (h *ConsensusGraphHandler) CreateConsensusGraphRelation(w http.ResponseWrit
 	graph, err := h.storage.AddConsensusGraphRelation(r.PathValue("id"), relation)
 	if err != nil {
 		switch {
-		case errors.Is(err, store.ErrConsensusGraphCycle):
+		case errors.Is(err, storage.ErrConsensusGraphCycle):
 			writeError(w, "edge would create a cycle", http.StatusConflict)
-		case errors.Is(err, store.ErrConsensusGraphEdge):
+		case errors.Is(err, storage.ErrConsensusGraphEdge):
 			writeError(w, "relation endpoints must both be graph nodes", http.StatusBadRequest)
 		default:
 			writeError(w, err.Error(), http.StatusInternalServerError)

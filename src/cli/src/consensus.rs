@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use clap::{Args, Subcommand};
 use serde::{Deserialize, Serialize};
 
-const DEFAULT_ENDPOINT: &str = "http://localhost:8000/api";
+const DEFAULT_ENDPOINT: &str = "http://localhost:8000";
 
 #[derive(Args)]
 pub struct ConsensusArgs {
@@ -28,7 +28,7 @@ pub enum ConsensusCommand {
 
 #[derive(Args)]
 pub struct CreateConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000/api
+    /// Provider API endpoint，例如 http://localhost:8000
     #[arg(long, default_value = DEFAULT_ENDPOINT)]
     pub endpoint: String,
     /// 共识标题
@@ -41,7 +41,7 @@ pub struct CreateConsensusArgs {
 
 #[derive(Args)]
 pub struct ListConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000/api
+    /// Provider API endpoint，例如 http://localhost:8000
     #[arg(long, default_value = DEFAULT_ENDPOINT)]
     pub endpoint: String,
     /// 页码
@@ -54,7 +54,7 @@ pub struct ListConsensusArgs {
 
 #[derive(Args)]
 pub struct ShowConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000/api
+    /// Provider API endpoint，例如 http://localhost:8000
     #[arg(long, default_value = DEFAULT_ENDPOINT)]
     pub endpoint: String,
     /// 共识 ID
@@ -63,7 +63,7 @@ pub struct ShowConsensusArgs {
 
 #[derive(Args)]
 pub struct UpdateConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000/api
+    /// Provider API endpoint，例如 http://localhost:8000
     #[arg(long, default_value = DEFAULT_ENDPOINT)]
     pub endpoint: String,
     /// 共识 ID
@@ -78,7 +78,7 @@ pub struct UpdateConsensusArgs {
 
 #[derive(Args)]
 pub struct StatusConsensusArgs {
-    /// Provider API endpoint，例如 http://localhost:8000/api
+    /// Provider API endpoint，例如 http://localhost:8000
     #[arg(long, default_value = DEFAULT_ENDPOINT)]
     pub endpoint: String,
     /// 共识 ID
@@ -270,8 +270,8 @@ mod tests {
     #[test]
     fn endpoint_url_trims_duplicate_slashes() {
         assert_eq!(
-            endpoint_url("http://localhost:8000/api/", "/consensuses"),
-            "http://localhost:8000/api/consensuses"
+            endpoint_url("http://localhost:8000/", "/consensuses"),
+            "http://localhost:8000/consensuses"
         );
     }
 
@@ -298,7 +298,7 @@ mod tests {
             "--description",
             "Studio 可访问共识追溯图",
             "--endpoint",
-            "http://localhost:8000/api",
+            "http://localhost:8000",
         ])
         .unwrap();
 
@@ -309,7 +309,7 @@ mod tests {
                     create.description.as_deref(),
                     Some("Studio 可访问共识追溯图")
                 );
-                assert_eq!(create.endpoint, "http://localhost:8000/api");
+                assert_eq!(create.endpoint, "http://localhost:8000");
             }
             _ => panic!("expected create command"),
         }

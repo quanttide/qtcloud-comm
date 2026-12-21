@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## [0.1.0-alpha.2] - 2026-12-21
+
+### 变更
+
+- 引入 `quanttide-core`：持久层改用 core 的 `storage`（`file` / `oss` 驱动，OSS 在子包里 blank import），HTTP 响应与错误体走 `httpx`，服务骨架改用 `server`（统一超时、健康检查与优雅启停），环境变量读取改用 `config`。集合仍按旧快照格式落盘（一个集合一个 `{key}/{name}.json`），已有正本无需迁移。
+- 引入 `quanttide-auth`：写入面鉴权改由身份云 `/userinfo` 校验（同时覆盖 JWT 与 PAT），读接口公开。`QTCLOUD_CONNECT_AUTH` 默认 `off`（仅本地联调），生产启用后写接口需登录用户。
+- `internal/store` 改名 `internal/storage`，类型与包名统一为 `Storage`（对齐 core「持久层不叫 store」的命名口径）；自写的 `backend`（`fileBackend` / `ossBackend`）删除，改由 core storage 提供驱动。
+- 路由去 `/api` 前缀，与 CLI / Studio / 验收脚本的默认端点（`http://localhost:8000`）对齐。
+- 新增 `internal/config`（集中读环境变量）与 `internal/version`；健康检查回 `status` / `version` / `driver` 三项。
+
+### 破坏性变更
+
+- 移除 `CONNECT_AUTH_TOKEN` 共享令牌。CLI 与 Studio 的服务令牌路径不再被接受；启用鉴权后应由网关携带用户凭据，CLI 接入身份云属后续项。
+
 ## [0.1.0-alpha.1] - 2026-12-14
 
 ### 变更

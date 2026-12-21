@@ -53,7 +53,7 @@ v0.2 的目标按依赖排：
 
 Message 增加来源字段 `source`、`source_id`、`occurred_at` 与 `metadata`，以 `(source, source_id)` 唯一约束保证重复导入不产生重复记录。
 
-Provider 增加 `POST /api/messages`（幂等）、`POST /api/relations` 与 `GET /api/consensuses/{id}/messages`；现有 `GET /api/messages` 保持只读兼容。
+Provider 增加 `POST /messages`（幂等）、`POST /relations` 与 `GET /consensuses/{id}/messages`；现有 `GET /messages` 保持只读兼容。
 
 适配层的 `raw/` 是原样留底，摄取只读它，不改写镜像格式。摄取失败不回写平台，重跑从游标继续。
 
@@ -61,13 +61,13 @@ Provider 增加 `POST /api/messages`（幂等）、`POST /api/relations` 与 `GE
 
 ### Provider
 
-Go、SQLite 与标准库 `net/http`。现有 API 覆盖消息只读、共识增删改查与状态、共识关系与 DAG 图。
+Go、标准库 `net/http`；持久层与服务骨架来自 `quanttide-core`（`file` / `oss` 双驱动、统一超时与优雅启停），写入面鉴权来自 `quanttide-auth`（身份云 `/userinfo` 校验 JWT 与 PAT）。现有 API 覆盖消息只读、共识增删改查与状态、共识关系与 DAG 图。
 
 不变量沿用：Message 正文不可变；共识关系拒绝自环与成环；从图里移出节点或边不删除全局对象；图是视图，共识是事实。
 
 ### CLI
 
-Rust、clap 与 ureq。移除飞书能力后保留 `consensus`；若摄取放这里，另加 `ingest`，仍不碰平台凭据。通过 `--endpoint` 与 `CONNECT_AUTH_TOKEN` 访问 Provider。
+Rust、clap 与 ureq。移除飞书能力后保留 `consensus`；若摄取放这里，另加 `ingest`，仍不碰平台凭据。通过 `--endpoint` 访问 Provider；Provider 打开写入鉴权（`QTCLOUD_CONNECT_AUTH=on`）后写入需身份云用户凭据，CLI 的服务令牌路径（`CONNECT_AUTH_TOKEN`）尚未接入身份云，属后续项。
 
 ### Studio
 
@@ -94,7 +94,7 @@ cd ../studio
 flutter pub get
 flutter analyze
 flutter test
-flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000/api
+flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000
 ```
 
 ## 验收

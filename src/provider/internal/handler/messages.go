@@ -4,16 +4,16 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/quanttide/qtcloud-connect/provider/internal/store"
+	"github.com/quanttide/qtcloud-connect/provider/internal/storage"
 )
 
 // MessageHandler 是消息 API 处理器。
 type MessageHandler struct {
-	storage *store.Storage
+	storage *storage.Storage
 }
 
 // NewMessageHandler 创建新的消息处理器。
-func NewMessageHandler(s *store.Storage) *MessageHandler {
+func NewMessageHandler(s *storage.Storage) *MessageHandler {
 	return &MessageHandler{storage: s}
 }
 

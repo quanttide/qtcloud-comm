@@ -66,7 +66,7 @@ v0.1.x 不再给飞书能力增加功能，只修安全与数据错误。
 
 `SEND_LOG_DIR` 与 `DEEPSEEK_API_KEY` 随能力迁走，`QTRECURIT_PROFILE` 归 qtrecurit。connect 的环境变量表只保留 Provider 相关项。
 
-Provider 的 SQLite 表不变，移除不动任何数据。镜像数据归 qtcloud-feishu 的 XDG 目录，connect 从 v0.2 起只读消费。
+Provider 的存储集合不变（`messages` / `consensuses` / 共识关系与图），移除不动任何数据。镜像数据归 qtcloud-feishu 的 XDG 目录，connect 从 v0.2 起只读消费。
 
 ## 验收
 

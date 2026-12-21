@@ -11,8 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/identity"
+
 	"github.com/quanttide/qtcloud-connect/provider/internal/domain"
-	"github.com/quanttide/qtcloud-connect/provider/internal/store"
+	"github.com/quanttide/qtcloud-connect/provider/internal/storage"
 )
 
 const maxConsensusPageSize = 100
@@ -21,14 +23,16 @@ const (
 	maxConsensusDescriptionLength = 4000
 )
 
-// ConsensusHandler 是共识 API 处理器。
+// ConsensusHandler 是共识 API 处理器：读公开，写入需登录用户。
 type ConsensusHandler struct {
-	storage *store.Storage
+	storage *storage.Storage
+	auth    *identity.Client
+	authOff bool
 }
 
 // NewConsensusHandler 创建新的共识处理器。
-func NewConsensusHandler(s *store.Storage) *ConsensusHandler {
-	return &ConsensusHandler{storage: s}
+func NewConsensusHandler(s *storage.Storage, auth *identity.Client, authOff bool) *ConsensusHandler {
+	return &ConsensusHandler{storage: s, auth: auth, authOff: authOff}
 }
 
 // CreateConsensusRequest 是创建共识请求。
@@ -53,6 +57,9 @@ type ListConsensusesResponse struct {
 
 // CreateConsensus 创建共识。
 func (h *ConsensusHandler) CreateConsensus(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req CreateConsensusRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, "invalid request body", http.StatusBadRequest)
@@ -137,6 +144,9 @@ func (h *ConsensusHandler) GetConsensus(w http.ResponseWriter, r *http.Request) 
 
 // UpdateConsensus 更新共识标题和描述。
 func (h *ConsensusHandler) UpdateConsensus(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req UpdateConsensusRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, "invalid request body", http.StatusBadRequest)
@@ -155,7 +165,7 @@ func (h *ConsensusHandler) UpdateConsensus(w http.ResponseWriter, r *http.Reques
 
 	c, err := h.storage.UpdateConsensus(r.PathValue("id"), req.Title, req.Description)
 	if err != nil {
-		if errors.Is(err, store.ErrConsensusImmutable) {
+		if errors.Is(err, storage.ErrConsensusImmutable) {
 			writeError(w, "marked consensus is immutable", http.StatusConflict)
 			return
 		}
@@ -176,6 +186,9 @@ type ConfirmRequest struct {
 
 // ConfirmConsensus 确认共识。
 func (h *ConsensusHandler) ConfirmConsensus(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req ConfirmRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, "invalid request body", http.StatusBadRequest)
@@ -206,6 +219,9 @@ type DeprecateRequest struct {
 
 // DeprecateConsensus 废弃共识。
 func (h *ConsensusHandler) DeprecateConsensus(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+		return
+	}
 	var req DeprecateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, "invalid request body", http.StatusBadRequest)
@@ -227,16 +243,6 @@ func (h *ConsensusHandler) DeprecateConsensus(w http.ResponseWriter, r *http.Req
 		"id":     c.ID,
 		"status": c.Status,
 	})
-}
-
-func writeJSON(w http.ResponseWriter, value any, status int) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
-}
-
-func writeError(w http.ResponseWriter, message string, status int) {
-	writeJSON(w, map[string]string{"error": message}, status)
 }
 
 func parsePositiveInt(raw string, fallback int) int {

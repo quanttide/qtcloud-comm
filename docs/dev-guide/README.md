@@ -9,7 +9,7 @@
 
 ## 技术栈
 
-- Provider：Go、SQLite、标准库 `net/http`
+- Provider：Go、标准库 `net/http`；持久层与服务骨架用 `quanttide-core`，写入面鉴权用 `quanttide-auth`
 - CLI：Rust、clap、ureq
 - Studio：Flutter、Dart、package:http
 
@@ -30,7 +30,7 @@ cargo run -- consensus list
 cd ../studio
 flutter analyze
 flutter test
-flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000/api
+flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000
 ```
 
 ## 发布前检查

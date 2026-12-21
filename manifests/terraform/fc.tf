@@ -2,7 +2,7 @@
 # provider（qtcloud-connect 消息/共识/共识图数据面）—— 阿里云 FC 3.0 容器部署
 #
 # 持久化走对象存储驱动：QTCLOUD_CONNECT_STORE_DRIVER=oss、_STORE_PATH=桶名、_STORE_KEY=键前缀。
-# 驱动实现在 src/provider/internal/store/backend.go：一个集合一个对象，整集合覆盖写。
+# 驱动来自 quanttide-core 的 storage（src/provider/internal/storage）：一个集合一个对象，整集合覆盖写。
 # 凭证按案例集约定经 QTCLOUD_OSS_* 注入（静态 AK/SK 会明文落 tfstate，注释写明）。
 # ============================================================
 
@@ -58,7 +58,8 @@ resource "alicloud_fcv3_function" "this" {
     QTCLOUD_CONNECT_STORE_DRIVER  = "oss"
     QTCLOUD_CONNECT_STORE_PATH    = alicloud_oss_bucket.data.bucket
     QTCLOUD_CONNECT_STORE_KEY     = "qtcloud-connect"
-    CONNECT_AUTH_TOKEN            = var.connect_auth_token
+    QTCLOUD_CONNECT_AUTH          = var.connect_auth
+    QTCLOUD_CONNECT_API_BASE_URL  = var.connect_api_base_url
     CONNECT_ALLOWED_ORIGINS       = var.connect_allowed_origins
     QTCLOUD_OSS_ENDPOINT          = var.oss_endpoint
     QTCLOUD_OSS_ACCESS_KEY_ID     = var.oss_access_key_id

@@ -57,11 +57,16 @@ variable "oss_access_key_secret" {
   sensitive   = true
 }
 
-variable "connect_auth_token" {
-  description = "写接口的共享令牌（CONNECT_AUTH_TOKEN）；留空表示不校验"
+variable "connect_auth" {
+  description = "写入面是否要求登录（QTCLOUD_CONNECT_AUTH）：on 需登录用户，off 不鉴权（仅本地联调）"
   type        = string
-  default     = ""
-  sensitive   = true
+  default     = "off"
+}
+
+variable "connect_api_base_url" {
+  description = "API 网关基址（QTCLOUD_CONNECT_API_BASE_URL），派生身份云 <base>/qtcloud-auth"
+  type        = string
+  default     = "https://api.quanttide.com"
 }
 
 variable "connect_allowed_origins" {

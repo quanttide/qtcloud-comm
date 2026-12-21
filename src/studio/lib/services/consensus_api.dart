@@ -12,7 +12,7 @@ class ConsensusApiClient {
 
   static const defaultEndpoint = String.fromEnvironment(
     'CONNECT_PROVIDER_ENDPOINT',
-    defaultValue: 'http://localhost:8000/api',
+    defaultValue: 'http://localhost:8000',
   );
   static final http.Client _defaultClient = http.Client();
 

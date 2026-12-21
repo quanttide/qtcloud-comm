@@ -1,25 +1,30 @@
 # qtcloud-connect provider (Go)
 
-量潮沟通云 — 人机沟通共识引擎 API (Go 实现)
+量潮沟通云 — 人机沟通共识引擎 API（Go 实现）。
+
+持久层、HTTP 封装与服务骨架来自 `quanttide-core`，写入面鉴权来自 `quanttide-auth`；
+本仓只保留领域模型、业务处理与集合口径。
 
 ## 项目结构
 
 ```
 provider/
 ├── cmd/
-│   └── server/         # 主服务器
+│   └── server/            # 主服务器入口：读配置 → 建依赖 → 注册路由 → 优雅启停
 │       └── main.go
 ├── internal/
-│   ├── domain/         # 领域模型
-│   │   └── models.go
-│   ├── handler/        # HTTP 处理器
+│   ├── config/            # 环境变量集中读取
+│   ├── domain/            # 领域模型
+│   ├── handler/           # 路由、HTTP 处理器与鉴权入口
 │   │   ├── router.go
+│   │   ├── helpers.go      # 响应体形状与 requireUser
 │   │   ├── messages.go
 │   │   ├── consensuses.go
 │   │   └── consensus_graphs.go
-│   └── store/          # 存储层
-│       └── storage.go
-├── data/               # 数据目录
+│   ├── storage/           # 持久层：集合口径 + quanttide-core storage 驱动
+│   │   └── storage.go
+│   └── version/           # 发布版本
+├── data/                  # file 驱动的本地数据目录
 ├── go.mod
 ├── go.sum
 └── README.md
@@ -28,61 +33,54 @@ provider/
 ## 运行
 
 ```bash
-# 设置环境变量
-export DB_PATH=data/qtcloud-connect.db
-export PORT=8000
-# 可选：配置后所有 /api 请求必须带 Authorization: Bearer <token>
-export CONNECT_AUTH_TOKEN=replace-with-secret
+cd src/provider
 
-# 运行
+# file 驱动（默认）：集合落到 data/ 下的 JSON 快照
+go run cmd/server/main.go
+
+# oss 驱动（生产）：凭证走组织统一前缀 QTCLOUD_OSS_*
+QTCLOUD_CONNECT_STORE_DRIVER=oss \
+QTCLOUD_CONNECT_STORE_PATH=qtcloud-connect-provider \
+QTCLOUD_CONNECT_STORE_KEY=qtcloud-connect \
+QTCLOUD_OSS_ACCESS_KEY_ID=... QTCLOUD_OSS_ACCESS_KEY_SECRET=... \
 go run cmd/server/main.go
 ```
 
+## 配置
+
+| 变量 | 默认值 | 说明 |
+|------|--------|------|
+| `PORT` | `8000` | HTTP 服务端口 |
+| `QTCLOUD_CONNECT_STORE_DRIVER` | `file` | 持久层驱动：`file` 或 `oss`（`s3` 视为 `oss`） |
+| `QTCLOUD_CONNECT_STORE_PATH` | `data`（file） | `file` 是数据目录；`oss` 是桶名 |
+| `QTCLOUD_CONNECT_STORE_KEY` | 空 | 仅 `oss`：对象键前缀 |
+| `QTCLOUD_OSS_ENDPOINT` | `oss-cn-hangzhou.aliyuncs.com` | 仅 `oss`：接入点 |
+| `QTCLOUD_OSS_ACCESS_KEY_ID` / `QTCLOUD_OSS_ACCESS_KEY_SECRET` | 空 | 仅 `oss`：凭证，缺失时拒绝启动 |
+| `QTCLOUD_CONNECT_API_BASE_URL` | `https://api.quanttide.com` | API 网关基址，派生身份云 `<base>/qtcloud-auth` |
+| `QTCLOUD_CONNECT_AUTH` | `off` | `on` 时写入需登录用户；`off` 仅限本地联调 |
+| `CONNECT_ALLOWED_ORIGINS` | 空 | 逗号分隔 CORS 白名单；为空时只放行 Studio 正式域名（`localhost` 恒放行） |
+| `DB_PATH` | 空 | 兼容变量：取所在目录作为 `file` 驱动的数据目录 |
+
+## 持久层
+
+集合仍按旧快照格式落盘：一个集合一个对象（`{key}/{name}.json`，内容是整集合的
+JSON 数组），读写走 `quanttide-core` 的 storage 对象面，驱动换成 `file` / `oss`
+不需要迁移已有正本。
+
+- 集合：`messages`、`consensuses`、`relations`、`consensus_relations`、
+  `consensus_graphs`、`consensus_graph_nodes`、`consensus_graph_edges`。
+- 读失败一律报错，不吞成空集合；集合不存在才按空起步。
+
+## 鉴权
+
+- 读接口（`GET`）公开；写接口要求 `Authorization: Bearer <qtcloud-auth 用户凭据>`，
+  由身份云 `/userinfo` 校验（JWT 与 PAT 都覆盖）。
+- `QTCLOUD_CONNECT_AUTH=off` 时写入不鉴权，只用于本地联调；生产必须打开，并把
+  服务放在用户级认证、HTTPS 与限流网关之后。
+
 ## API
 
-### 消息 API
-
-- `GET /api/messages` - 列出所有消息
-- `GET /api/messages/{id}` - 获取消息详情
-
-### 共识 API
-
-- `POST /api/consensuses` - 创建共识
-- `GET /api/consensuses?page=1&page_size=20` - 分页列出共识（`page_size` 最大 100）
-- `GET /api/consensuses/{id}` - 获取共识详情
-- `PUT /api/consensuses/{id}` - 更新共识标题和描述
-- `POST /api/consensuses/confirm` - 确认共识，body: `{ "consensus_id": "..." }`
-- `POST /api/consensuses/deprecate` - 废弃共识，body: `{ "consensus_id": "..." }`
-
-### 共识关系和图 API
-
-- `POST /api/consensus-relations` - 创建共识之间的关系，body: `{ "from": "...", "to": "...", "relation_type": "支持" }`
-- `GET /api/consensus-relations/{id}` - 获取关系详情
-- `DELETE /api/consensus-relations/{id}` - 删除关系并清理图内引用
-- `GET /api/consensuses/{id}/relations` - 获取共识的入边/出边，可使用 `direction=incoming|outgoing|all`
-- `POST /api/consensus-graphs` - 创建图
-- `GET /api/consensus-graphs` - 列出图
-- `GET /api/consensus-graphs/{id}` - 获取完整图详情，节点按拓扑顺序返回
-- `PUT /api/consensus-graphs/{id}` - 更新图名称和描述
-- `POST /api/consensus-graphs/{id}/nodes` - 将已有共识加入图
-- `DELETE /api/consensus-graphs/{id}/nodes/{consensus_id}` - 从图中移出共识
-- `POST /api/consensus-graphs/{id}/relations` - 原子创建关系并加入图
-- `POST /api/consensus-graphs/{id}/edges` - 将已有关系加入图
-- `DELETE /api/consensus-graphs/{id}/edges/{relation_id}` - 从图中移出关系
-
-图是 DAG。Provider 会拒绝自环、缺失节点和成环关系；从图中移出节点或边不会删除全局共识或关系。Studio 使用图内原子建边接口，成环失败不会留下孤立关系。
-
-默认允许 `https://studio.connect.cloud.quanttide.com`、`http://localhost:*` 和
-`http://127.0.0.1:*` 访问共识 API。生产环境可用 `CONNECT_ALLOWED_ORIGINS` 配置逗号分隔的允许来源。
-不在白名单中的浏览器预检请求返回 `403`。`CONNECT_AUTH_TOKEN` 为空时 Provider 不内置认证；配置后 `/api` 请求必须携带 Bearer token。公网部署仍必须放在用户级认证、HTTPS 和限流网关之后。
-
-### 健康检查
-
-- `GET /healthz` - 健康检查
-
-## 数据库
-
-使用 SQLite 存储数据，数据库文件默认位于 `data/qtcloud-connect.db`。
+路由、请求体、状态码与 CORS 口径见 [`docs/api-references/provider.md`](../../docs/api-references/provider.md)。
 
 ## 开发
 
@@ -94,5 +92,5 @@ go test ./...
 go vet ./...
 
 # 构建
-go build -o qtcloud-connect-provider cmd/server/main.go
+go build -o qtcloud-connect-provider ./cmd/server
 ```

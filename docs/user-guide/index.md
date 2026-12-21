@@ -58,7 +58,7 @@ go run cmd/server/main.go
 
 ### 公网部署是否可以直接开放 Provider
 
-不可以。Provider 可用 `CONNECT_AUTH_TOKEN` 做服务级 Bearer 校验，但公网环境仍必须放在用户级认证、HTTPS、限流网关之后。
+不可以。Provider 可打开写入面登录校验（`QTCLOUD_CONNECT_AUTH=on`，凭据由身份云 `/userinfo` 校验），但公网环境仍必须放在用户级认证、HTTPS、限流网关之后。
 
 ## 后续路线
 
