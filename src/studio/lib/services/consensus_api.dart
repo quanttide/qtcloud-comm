@@ -94,6 +94,79 @@ class ConsensusApiClient {
     return MemoLineage.fromJson(decoded);
   }
 
+  Future<Memo> createMemo({
+    required String title,
+    String body = '',
+    List<String> participants = const [],
+    List<String> sourceMessageIds = const [],
+  }) async {
+    final decoded = await _request(
+      'POST',
+      '/memos',
+      body: {
+        'title': title,
+        'body': body,
+        'participants': participants,
+        'source_message_ids': sourceMessageIds,
+      },
+    );
+    return Memo.fromJson(decoded);
+  }
+
+  Future<Memo> updateMemo({
+    required String id,
+    required String title,
+    required String body,
+  }) async {
+    final decoded = await _request(
+      'PUT',
+      '/memos/$id',
+      body: {'title': title, 'body': body},
+    );
+    return Memo.fromJson(decoded);
+  }
+
+  Future<Memo> appendMemoMessages({
+    required String id,
+    required List<String> messageIds,
+  }) async {
+    final decoded = await _request(
+      'POST',
+      '/memos/$id/messages',
+      body: {'message_ids': messageIds},
+    );
+    return Memo.fromJson(decoded);
+  }
+
+  Future<Memo> settleMemo({
+    required String id,
+    required String settledBy,
+    required String conclusionTitle,
+    required String conclusionDescription,
+    required List<String> participants,
+    String body = '',
+  }) async {
+    final decoded = await _request(
+      'POST',
+      '/memos/$id/settle',
+      body: {
+        'conclusion': {
+          'title': conclusionTitle,
+          'description': conclusionDescription,
+        },
+        'participants': participants,
+        'settled_by': settledBy,
+        'body': body,
+      },
+    );
+    return Memo.fromJson(decoded);
+  }
+
+  Future<Memo> archiveMemo({required String id}) async {
+    final decoded = await _request('POST', '/memos/$id/archive');
+    return Memo.fromJson(decoded);
+  }
+
   Future<List<ConsensusGraph>> listGraphs() async {
     final decoded = await _request('GET', '/consensus-graphs');
     final items = switch (decoded) {

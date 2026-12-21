@@ -12,8 +12,8 @@
 ### Added
 
 - Studio: 导航栏上线备忘与共识两个入口，应用启动进入备忘页面。
-- Studio: 新增备忘页面，读取备忘列表与血缘，支持状态筛选与刷新；页面只读。
-- 文档: 新增 [Studio 页面参考](docs/api-references/studio.md)，用 ASCII 描述两个配套页面。
+- Studio: 新增备忘页面，读取备忘列表与血缘，支持状态筛选与刷新，并可新建备忘、编辑、追加来源、标记共识与归档。
+- 文档: 新增 [Studio 页面参考](docs/api-references/studio.md)，用 ASCII 描述两个配套页面，并列出两个页面的可写字段矩阵。
 
 ### Changed
 

@@ -80,6 +80,11 @@ class _MemoScreenState extends State<MemoScreen> {
                             lineageFuture: selected == null
                                 ? null
                                 : _lineageFuture,
+                            onCreate: _createMemo,
+                            onEdit: _editMemo,
+                            onAppendMessages: _appendMessages,
+                            onSettle: _settleMemo,
+                            onArchive: _archiveMemo,
                           );
                           if (constraints.maxWidth < 900) {
                             return ListView(
@@ -138,6 +143,12 @@ class _MemoScreenState extends State<MemoScreen> {
               ],
             ),
           ),
+          FilledButton.icon(
+            onPressed: _createMemo,
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('新建备忘'),
+          ),
+          const SizedBox(width: 12),
           DropdownButton<String>(
             value: _statusFilter,
             borderRadius: BorderRadius.circular(8),
@@ -230,6 +241,118 @@ class _MemoScreenState extends State<MemoScreen> {
       _selectedId = memoId;
       _lineageFuture = _loadLineage(memoId);
     });
+  }
+
+  Future<void> _createMemo() async {
+    final draft = await showDialog<_MemoDraft>(
+      context: context,
+      builder: (context) => const _MemoFormDialog(),
+    );
+    if (draft == null) {
+      return;
+    }
+    await _runWrite(
+      () => _apiClient.createMemo(
+        title: draft.title,
+        body: draft.body,
+        participants: draft.participants,
+        sourceMessageIds: draft.sourceMessageIds,
+      ),
+    );
+  }
+
+  Future<void> _editMemo(Memo memo) async {
+    final draft = await showDialog<_MemoDraft>(
+      context: context,
+      builder: (context) => _MemoFormDialog(initial: memo),
+    );
+    if (draft == null) {
+      return;
+    }
+    await _runWrite(
+      () => _apiClient.updateMemo(
+        id: memo.id,
+        title: draft.title,
+        body: draft.body,
+      ),
+    );
+  }
+
+  Future<void> _appendMessages(Memo memo) async {
+    final ids = await showDialog<List<String>>(
+      context: context,
+      builder: (context) => const _AppendMessagesDialog(),
+    );
+    if (ids == null || ids.isEmpty) {
+      return;
+    }
+    await _runWrite(
+      () => _apiClient.appendMemoMessages(id: memo.id, messageIds: ids),
+    );
+  }
+
+  Future<void> _settleMemo(Memo memo) async {
+    final draft = await showDialog<_SettleDraft>(
+      context: context,
+      builder: (context) => _SettleDialog(memo: memo),
+    );
+    if (draft == null) {
+      return;
+    }
+    await _runWrite(
+      () => _apiClient.settleMemo(
+        id: memo.id,
+        settledBy: draft.settledBy,
+        conclusionTitle: draft.conclusionTitle,
+        conclusionDescription: draft.conclusionDescription,
+        participants: draft.participants,
+        body: draft.body,
+      ),
+    );
+  }
+
+  Future<void> _archiveMemo(Memo memo) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('归档备忘'),
+        content: Text('归档“${memo.title}”后全部字段只读，血缘链锁定。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('归档'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    await _runWrite(() => _apiClient.archiveMemo(id: memo.id));
+  }
+
+  Future<void> _runWrite(Future<Memo> Function() action) async {
+    try {
+      final memo = await action();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _selectedId = memo.id;
+        _startLoad();
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('保存失败：$error')));
+    }
   }
 }
 
@@ -367,10 +490,23 @@ class _MemoListTile extends StatelessWidget {
 }
 
 class _MemoDetail extends StatelessWidget {
-  const _MemoDetail({required this.memo, required this.lineageFuture});
+  const _MemoDetail({
+    required this.memo,
+    required this.lineageFuture,
+    required this.onCreate,
+    required this.onEdit,
+    required this.onAppendMessages,
+    required this.onSettle,
+    required this.onArchive,
+  });
 
   final Memo? memo;
   final Future<MemoLineage>? lineageFuture;
+  final VoidCallback onCreate;
+  final void Function(Memo) onEdit;
+  final void Function(Memo) onAppendMessages;
+  final void Function(Memo) onSettle;
+  final void Function(Memo) onArchive;
 
   @override
   Widget build(BuildContext context) {
@@ -379,14 +515,23 @@ class _MemoDetail extends StatelessWidget {
     if (memo == null) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: Text(
-            '在左侧选择一条备忘查看收口详情。',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '在左侧选择一条备忘查看收口详情。',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: onCreate,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('新建备忘'),
+            ),
+          ],
         ),
       );
     }
@@ -408,6 +553,42 @@ class _MemoDetail extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               _StatusPill(status: memo.status),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (memo.status == 'open') ...[
+                OutlinedButton.icon(
+                  onPressed: () => onEdit(memo),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('编辑'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => onAppendMessages(memo),
+                  icon: const Icon(Icons.playlist_add, size: 18),
+                  label: const Text('追加来源'),
+                ),
+                FilledButton.icon(
+                  onPressed: () => onSettle(memo),
+                  icon: const Icon(Icons.check_circle_outline, size: 18),
+                  label: const Text('标记共识'),
+                ),
+              ] else if (memo.status == 'settled') ...[
+                OutlinedButton.icon(
+                  onPressed: () => onArchive(memo),
+                  icon: const Icon(Icons.archive_outlined, size: 18),
+                  label: const Text('归档'),
+                ),
+              ] else
+                Text(
+                  '已归档，全部字段只读。',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 16),
@@ -675,6 +856,370 @@ class _MemoErrorBanner extends StatelessWidget {
           TextButton(onPressed: onRetry, child: const Text('重试')),
         ],
       ),
+    );
+  }
+}
+
+class _MemoDraft {
+  const _MemoDraft({
+    required this.title,
+    required this.body,
+    this.participants = const [],
+    this.sourceMessageIds = const [],
+  });
+
+  final String title;
+  final String body;
+  final List<String> participants;
+  final List<String> sourceMessageIds;
+}
+
+class _SettleDraft {
+  const _SettleDraft({
+    required this.conclusionTitle,
+    required this.conclusionDescription,
+    required this.settledBy,
+    required this.participants,
+    required this.body,
+  });
+
+  final String conclusionTitle;
+  final String conclusionDescription;
+  final String settledBy;
+  final List<String> participants;
+  final String body;
+}
+
+List<String> _splitIds(String raw) {
+  return raw
+      .split(RegExp(r'[,，\s]+'))
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty)
+      .toList(growable: false);
+}
+
+class _MemoFormDialog extends StatefulWidget {
+  const _MemoFormDialog({this.initial});
+
+  final Memo? initial;
+
+  @override
+  State<_MemoFormDialog> createState() => _MemoFormDialogState();
+}
+
+class _MemoFormDialogState extends State<_MemoFormDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _titleController;
+  late final TextEditingController _bodyController;
+  late final TextEditingController _participantsController;
+  late final TextEditingController _messagesController;
+
+  bool get _isCreate => widget.initial == null;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    _titleController = TextEditingController(text: initial?.title ?? '');
+    _bodyController = TextEditingController(text: initial?.body ?? '');
+    _participantsController = TextEditingController(
+      text: (initial?.participants ?? const []).join(', '),
+    );
+    _messagesController = TextEditingController(
+      text: (initial?.sourceMessageIds ?? const []).join(', '),
+    );
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _bodyController.dispose();
+    _participantsController.dispose();
+    _messagesController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(_isCreate ? '新建备忘' : '编辑备忘'),
+      content: Form(
+        key: _formKey,
+        child: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _titleController,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: '主题',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) =>
+                      value == null || value.trim().isEmpty ? '请输入主题' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _bodyController,
+                  minLines: 4,
+                  maxLines: 8,
+                  decoration: const InputDecoration(
+                    labelText: '结论正文',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (_isCreate) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _participantsController,
+                    decoration: const InputDecoration(
+                      labelText: '参与人',
+                      helperText: '多个参与人用逗号分隔',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _messagesController,
+                    decoration: const InputDecoration(
+                      labelText: '来源消息',
+                      helperText: '多个消息 ID 用逗号分隔，来源只追加',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) {
+              return;
+            }
+            Navigator.pop(
+              context,
+              _MemoDraft(
+                title: _titleController.text.trim(),
+                body: _bodyController.text.trim(),
+                participants: _isCreate
+                    ? _splitIds(_participantsController.text)
+                    : const [],
+                sourceMessageIds: _isCreate
+                    ? _splitIds(_messagesController.text)
+                    : const [],
+              ),
+            );
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AppendMessagesDialog extends StatefulWidget {
+  const _AppendMessagesDialog();
+
+  @override
+  State<_AppendMessagesDialog> createState() => _AppendMessagesDialogState();
+}
+
+class _AppendMessagesDialogState extends State<_AppendMessagesDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('追加来源消息'),
+      content: Form(
+        key: _formKey,
+        child: SizedBox(
+          width: 520,
+          child: TextFormField(
+            controller: _controller,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: '消息 ID',
+              helperText: '多个用逗号分隔；来源只追加，不可删改',
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) => value == null || _splitIds(value).isEmpty
+                ? '请输入消息 ID'
+                : null,
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) {
+              return;
+            }
+            Navigator.pop(context, _splitIds(_controller.text));
+          },
+          child: const Text('追加'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SettleDialog extends StatefulWidget {
+  const _SettleDialog({required this.memo});
+
+  final Memo memo;
+
+  @override
+  State<_SettleDialog> createState() => _SettleDialogState();
+}
+
+class _SettleDialogState extends State<_SettleDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _titleController;
+  late final TextEditingController _descriptionController;
+  late final TextEditingController _settledByController;
+  late final TextEditingController _participantsController;
+  late final TextEditingController _bodyController;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.memo.title);
+    _descriptionController = TextEditingController();
+    _settledByController = TextEditingController();
+    _participantsController = TextEditingController(
+      text: widget.memo.participants.join(', '),
+    );
+    _bodyController = TextEditingController(text: widget.memo.body);
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _settledByController.dispose();
+    _participantsController.dispose();
+    _bodyController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('标记共识'),
+      content: Form(
+        key: _formKey,
+        child: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _titleController,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: '结论标题',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) =>
+                      value == null || value.trim().isEmpty ? '请输入结论标题' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _descriptionController,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: '结论描述',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _settledByController,
+                  decoration: const InputDecoration(
+                    labelText: '拍板人',
+                    helperText: '必填；标记共识只能由人触发',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) =>
+                      value == null || value.trim().isEmpty ? '请输入拍板人' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _participantsController,
+                  decoration: const InputDecoration(
+                    labelText: '参与人',
+                    helperText: '收口后冻结，多个用逗号分隔',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _bodyController,
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                    labelText: '结论正文',
+                    helperText: '留空时由结论生成',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) {
+              return;
+            }
+            Navigator.pop(
+              context,
+              _SettleDraft(
+                conclusionTitle: _titleController.text.trim(),
+                conclusionDescription: _descriptionController.text.trim(),
+                settledBy: _settledByController.text.trim(),
+                participants: _splitIds(_participantsController.text),
+                body: _bodyController.text.trim(),
+              ),
+            );
+          },
+          child: const Text('收口'),
+        ),
+      ],
     );
   }
 }

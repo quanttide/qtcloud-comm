@@ -35,7 +35,7 @@ v0.2 起做四件事：
 - 摄取与映射（待建）：读镜像或行数据，按来源 id 幂等写入 Message，保留平台引用；先做成批处理工具，可挂 CLI，不进入 Provider 在线路径。
 - Provider：Message、Consensus、Relation、ConsensusGraph 的持久化与 HTTP API，是事实源。
 - CLI：共识创建、查询、确认与废弃，兼作批处理与脚本入口。
-- Studio：备忘与共识图两个页面，共识图支持节点编辑与人工确认。
+- Studio：备忘页面与共识图页面，备忘页面管创建、收口与归档，共识图支持节点编辑与人工确认。
 - 业务层：qtrecurit 等消费共识与消息，产出报告、话术与推荐。
 
 数据流一句话：适配层取数，摄取向领域模型，Provider 持久化，CLI 与 Studio 操作确认，业务层产出。
