@@ -24,13 +24,15 @@ go run cmd/server/main.go
 # CLI
 cd ../cli
 cargo test --locked
-cargo run -- consensus list
+cargo run -- --provider http://localhost:8000 consensus list
 
 # Studio
 cd ../studio
 flutter analyze
 flutter test
-flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000
+flutter run -d chrome \
+  --dart-define=QTCLOUD_CONNECT_PROVIDER_URL=http://localhost:8000 \
+  --dart-define=QTCLOUD_AUTH_BASE_URL=https://api.quanttide.com/qtcloud-auth
 ```
 
 ## 发布前检查
@@ -47,4 +49,4 @@ v0.1 的跨组件验收可以直接运行：
 pwsh -NoProfile -File tests/verify-v0.1.ps1
 ```
 
-公网部署前必须确认 Provider 位于 HTTPS 与限流网关之后；写接口一律要身份云凭据（`Authorization: Bearer`），读接口公开，没有关闭开关。
+公网部署只依赖网关地址（`https://api.quanttide.com/qtcloud-connect`，不暴露 FC 直连地址），且位于 HTTPS 与限流网关之后；写接口一律要身份云凭据（`Authorization: Bearer`），读接口公开，没有关闭开关。

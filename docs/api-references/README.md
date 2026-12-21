@@ -14,9 +14,9 @@
 
 ## Provider 概览
 
-- **基础 URL**：`http://localhost:8000`（接口直挂根路径，不带 `/api` 前缀）
+- **地址**：线上只走网关 `https://api.quanttide.com/qtcloud-connect`，本机开发 `http://localhost:8000`
 - **实现**：Go（持久层与服务骨架来自 `quanttide-core`，`file` / `oss` 双驱动）
-- **认证**：读取公开；写接口一律要身份云用户凭据（`Authorization: Bearer`，凭据由 `quanttide-auth` 校验）；Studio 登录页换令牌，CLI 用 `CONNECT_AUTH_TOKEN`，公网部署仍必须放在 HTTPS、限流网关之后
+- **认证**：读取公开，写接口要身份云用户凭据；完整口径见 [Provider API](provider.md#鉴权)
 - **CORS**：默认允许 `https://studio.connect.cloud.quanttide.com` 和本地开发端口
 
 ## 资源
@@ -39,7 +39,7 @@ qtcloud-connect consensus confirm <consensus-id>
 qtcloud-connect consensus deprecate <consensus-id>
 ```
 
-`--endpoint` 可覆盖默认 Provider 地址 `http://localhost:8000`。
+默认数据面地址是生产网关 `https://api.quanttide.com/qtcloud-connect`，用 `--provider` 或 `QTCLOUD_CONNECT_PROVIDER_URL` 覆盖（本机联调指 `http://localhost:8000`）。
 
 ## 后续 API 路线
 

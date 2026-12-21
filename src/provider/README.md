@@ -75,12 +75,14 @@ JSON 数组），读写走 `quanttide-core` 的 storage 对象面，驱动换成
 - 读接口（`GET`）公开；写接口一律要 `Authorization: Bearer <qtcloud-auth 用户凭据>`，
   由身份云 `/userinfo` 校验（JWT 与 PAT 都覆盖）。没有关闭开关。
 - 身份云基址由 `QTCLOUD_CONNECT_API_BASE_URL` 派生（`<base>/qtcloud-auth`）。
-- 调用方要自备凭据：Studio 走登录页（`/oauth/token` password 模式换令牌），
-  CLI 用 `CONNECT_AUTH_TOKEN` 带令牌。
+- 调用方要自备凭据：Studio 走登录页（`/oauth/token` password 模式换令牌）；
+  CLI 先 `qtcloud-auth login`，令牌从身份云共享凭据文件按身份云地址取。
 
 ## API
 
 路由、请求体、状态码与 CORS 口径见 [`docs/api-references/provider.md`](../../docs/api-references/provider.md)。
+
+线上统一入口是 API 网关 `https://api.quanttide.com/qtcloud-connect`（只依赖网关地址，不对外使用 FC 直连）；网关路由登记在 `quanttide-platform` 的 `scripts/api-gateway/deploy.sh`，每路径每方法一条，透传 `Authorization` 与查询参数。
 
 ## 开发
 

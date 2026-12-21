@@ -94,7 +94,7 @@ function Invoke-StudioProviderSmoke {
     Push-Location $StudioDir
     try {
         & flutter test test/provider_contract_test.dart `
-            "--dart-define=CONNECT_PROVIDER_ENDPOINT=$Endpoint"
+            "--dart-define=QTCLOUD_CONNECT_PROVIDER_URL=$Endpoint"
         Assert-Condition ($LASTEXITCODE -eq 0) 'Studio Provider contract smoke test failed'
     } finally {
         Pop-Location
@@ -140,7 +140,7 @@ try {
     $created = Invoke-CliJson @(
         'consensus',
         'create',
-        '--endpoint',
+        '--provider',
             $Endpoint,
             '--title',
             'v0.1 验收共识',
@@ -154,7 +154,7 @@ try {
     $shown = Invoke-CliJson @(
         'consensus',
         'show',
-        '--endpoint',
+        '--provider',
         $Endpoint,
         $created.id
     )
@@ -163,7 +163,7 @@ try {
     $updated = Invoke-CliJson @(
         'consensus',
         'update',
-        '--endpoint',
+        '--provider',
         $Endpoint,
         '--title',
         'v0.1 验收共识（更新）',
@@ -175,7 +175,7 @@ try {
     $secondCreated = Invoke-CliJson @(
         'consensus',
         'create',
-        '--endpoint',
+        '--provider',
         $Endpoint,
         '--title',
         'v0.1 第二条验收共识',
@@ -187,7 +187,7 @@ try {
     $listed = Invoke-CliJson @(
         'consensus',
             'list',
-            '--endpoint',
+            '--provider',
             $Endpoint
         )
         Assert-Condition ($listed.total -ge 1) 'consensus list is empty after create'
@@ -195,7 +195,7 @@ try {
         $confirmed = Invoke-CliJson @(
             'consensus',
             'confirm',
-            '--endpoint',
+            '--provider',
             $Endpoint,
             $created.id
         )
@@ -242,7 +242,7 @@ try {
     $deprecated = Invoke-CliJson @(
         'consensus',
         'deprecate',
-        '--endpoint',
+        '--provider',
         $Endpoint,
         $secondCreated.id
     )

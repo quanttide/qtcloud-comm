@@ -1,7 +1,8 @@
 # Provider API 参考
 
 当前 Provider 是 Go 实现，持久层与 HTTP 封装来自 `quanttide-core`，写入面鉴权来自
-`quanttide-auth`。默认监听 `http://localhost:8000`，接口直挂根路径，不带 `/api` 或版本前缀。
+`quanttide-auth`。服务监听 `http://localhost:8000`，接口直挂根路径，不带 `/api` 或版本前缀。
+线上只通过 API 网关地址 `https://api.quanttide.com/qtcloud-connect` 访问（网关把 `/qtcloud-connect/*` 转发到 Provider 根路径，不对外依赖 FC 直连地址）；网关路由登记在 `quanttide-platform` 的 `scripts/api-gateway/deploy.sh`，每路径每方法一条，透传 `Authorization` 与查询参数 `page` / `page_size` / `status` / `direction` / `relation_type`。
 
 ## 概念
 
@@ -585,8 +586,8 @@ CONNECT_ALLOWED_ORIGINS=https://studio.connect.cloud.quanttide.com,https://previ
 `Authorization: Bearer <qtcloud-auth 用户凭据>`，由身份云 `/userinfo` 校验（JWT 与 PAT 均覆盖）。
 缺凭据或凭据无效回 `401` 并带 `WWW-Authenticate` 挑战头，身份云不可用回 `502`。
 
-没有关闭开关。凭据由调用方自备：Studio 登录页用账号密码换令牌（`/oauth/token` password 模式），
-CLI 用 `CONNECT_AUTH_TOKEN` 环境变量带令牌，不猜不降级。公网部署仍必须放在 HTTPS 与限流网关之后。
+没有关闭开关。凭据由调用方自备：Studio 登录页用账号密码换令牌（`/oauth/token` password 模式）；
+CLI 先跑 `qtcloud-auth login`，令牌从身份云共享凭据文件 `~/.config/quanttide/credentials.json` 按身份云地址取（`QTCLOUD_CREDENTIALS` 可改路径；`--auth` / `QTCLOUD_CONNECT_AUTH_URL` 改身份云地址，默认 `https://api.quanttide.com/qtcloud-auth`），读操作（`list` / `show`）不带令牌，取不到直接报错不静默降级。公网部署仍必须放在 HTTPS 与限流网关之后。
 
 ## 错误响应
 

@@ -14,15 +14,15 @@ qtcloud-connect consensus create \
 
 命令会返回共识 ID、状态和时间戳。后续更新、确认、废弃都使用该 ID。
 
-写接口一律要身份云凭据，先导出令牌（口径见 [Provider API](../api-references/provider.md) 的鉴权一节）：
+写接口一律要身份云凭据。先用身份云命令行登录（设备码，令牌落到共享凭据文件），之后 CLI 自动按身份云地址取令牌（完整口径见 [Provider API](../api-references/provider.md) 的鉴权一节）：
 
 ```bash
-export CONNECT_AUTH_TOKEN=<身份云令牌>
+qtcloud-auth login
 ```
 
 ### 2. 查看备忘与共识
 
-命令行可以查共识列表与详情：
+命令行可以查共识列表与详情（读操作不需要登录）：
 
 ```bash
 qtcloud-connect consensus list
@@ -55,14 +55,14 @@ qtcloud-connect consensus deprecate <consensus-id>
 
 ### Provider 未连接
 
-确认 Provider 正在运行：
+线上只依赖网关地址，本机联调才需要 Provider。确认 Provider 正在运行：
 
 ```bash
 cd src/provider
 go run cmd/server/main.go
 ```
 
-如果端口不是 `8000`，CLI 增加 `--endpoint`，Studio 增加 `--dart-define=CONNECT_PROVIDER_ENDPOINT=...`。
+CLI 用 `--provider http://localhost:8000` 指向本机（默认是生产网关）；Studio 本机构建传 `--dart-define=QTCLOUD_CONNECT_PROVIDER_URL=http://localhost:8000` 与 `--dart-define=QTCLOUD_AUTH_BASE_URL=https://api.quanttide.com/qtcloud-auth`。
 
 ### Studio 看不到新增记录
 
@@ -70,11 +70,11 @@ go run cmd/server/main.go
 
 ### 公网部署是否可以直接开放 Provider
 
-不可以。Provider 写接口一律要身份云凭据（`Authorization: Bearer`，凭据由身份云 `/userinfo` 校验），但公网环境仍必须放在 HTTPS、限流网关之后。
+不可以。Provider 写接口一律要身份云凭据（`Authorization: Bearer`，凭据由身份云 `/userinfo` 校验）；线上客户端只依赖网关地址，公网环境仍必须放在 HTTPS、限流网关之后。
 
 ### Studio 一直停在登录页
 
-先看报错文案：账号或密码错就直接提示登录失败；如果是「账号系统正在唤醒，请稍候…」，是身份云冷启动，等重试跑完即可；若停在「未配置地址」，是本部署缺构建参数 `QTCLOUD_CONNECT_PROVIDER_URL` / `QTCLOUD_AUTH_BASE_URL`，要重新构建。
+先看报错文案：账号或密码错就直接提示登录失败；如果是「账号系统正在唤醒，请稍候…」，是身份云冷启动，等重试跑完即可；若停在「未配置地址」，是构建产物缺少 `QTCLOUD_CONNECT_PROVIDER_URL` / `QTCLOUD_AUTH_BASE_URL`（线上流水线已固定网关地址），要重新构建。
 
 ## 后续路线
 

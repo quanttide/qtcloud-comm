@@ -143,6 +143,6 @@ Studio 是 qtcloud-connect 的 Flutter 工作台，把 Provider 里的沟通结�
 
 ## 运行与配置
 
-页面通过两个构建参数取地址：`QTCLOUD_CONNECT_PROVIDER_URL`（Provider 基址）与 `QTCLOUD_AUTH_BASE_URL`（身份云基址）；缺一个就停在配置提示。命令、浏览器联调与 CORS 白名单见 [Studio README](../../src/studio/README.md) 与 [Provider API](provider.md) 的浏览器访问一节。
+页面通过两个构建参数取地址：`QTCLOUD_CONNECT_PROVIDER_URL`（数据面基址）与 `QTCLOUD_AUTH_BASE_URL`（身份云基址）；缺一个就停在配置提示。线上发布流水线把两者固定为网关地址（`https://api.quanttide.com/qtcloud-connect` 与 `https://api.quanttide.com/qtcloud-auth`），只依赖网关；本机联调指向本机 Provider。命令、浏览器联调与 CORS 白名单见 [Studio README](../../src/studio/README.md) 与 [Provider API](provider.md) 的浏览器访问一节。
 
 Studio 是静态产物，不携带服务令牌：令牌由登录页向身份云要来，只存在浏览器内存里，随写请求带 `Authorization: Bearer`；Provider 写接口一律要凭据，读接口公开。

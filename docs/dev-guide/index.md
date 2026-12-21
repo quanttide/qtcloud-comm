@@ -61,17 +61,17 @@ Provider 增加 `POST /messages`（幂等）、`POST /relations` 与 `GET /conse
 
 ### Provider
 
-Go、标准库 `net/http`；持久层与服务骨架来自 `quanttide-core`（`file` / `oss` 双驱动、统一超时与优雅启停），写入面鉴权来自 `quanttide-auth`（身份云 `/userinfo` 校验 JWT 与 PAT）。现有 API 覆盖消息只读、共识增删改查与状态、共识关系与 DAG 图。
+Go、标准库 `net/http`；持久层与服务骨架来自 `quanttide-core`（`file` / `oss` 双驱动、统一超时与优雅启停），写入面鉴权来自 `quanttide-auth`（身份云 `/userinfo` 校验 JWT 与 PAT）。现有 API 覆盖消息只读、共识增删改查与状态、共识关系与 DAG 图。线上只依赖网关地址（见 [Provider API](../api-references/provider.md)），网关路由在 `quanttide-platform/scripts/api-gateway/deploy.sh` 登记并发布到 `RELEASE`。
 
 不变量沿用：Message 正文不可变；共识关系拒绝自环与成环；从图里移出节点或边不删除全局对象；图是视图，共识是事实。
 
 ### CLI
 
-Rust、clap 与 ureq。移除飞书能力后保留 `consensus`；若摄取放这里，另加 `ingest`，仍不碰平台凭据。通过 `--endpoint` 访问 Provider；写入需身份云用户凭据，CLI 用 `CONNECT_AUTH_TOKEN` 环境变量带令牌（不猜不降级，读不需要）。
+Rust、clap 与 ureq。移除飞书能力后保留 `consensus`；若摄取放这里，另加 `ingest`，仍不碰平台凭据。默认数据面是生产网关 `https://api.quanttide.com/qtcloud-connect`（`--provider` / `QTCLOUD_CONNECT_PROVIDER_URL`，本机联调指 `http://localhost:8000`）。写入先 `qtcloud-auth login`，令牌从身份云共享凭据文件按身份云地址取（`--auth` / `QTCLOUD_CONNECT_AUTH_URL`，默认 `https://api.quanttide.com/qtcloud-auth`）；读不带令牌，取不到直接报错不静默降级。
 
 ### Studio
 
-Flutter。构建参数 `QTCLOUD_CONNECT_PROVIDER_URL` 与 `QTCLOUD_AUTH_BASE_URL` 都必给，缺一个就停在配置提示；外壳先登录（身份云 `/oauth/token` password 模式换令牌）再进备忘与共识两页，令牌只存内存、随写请求带 `Authorization: Bearer`。页面结构与读到的接口见 [Studio 页面参考](../api-references/studio.md)。
+Flutter。构建参数 `QTCLOUD_CONNECT_PROVIDER_URL` 与 `QTCLOUD_AUTH_BASE_URL` 都必给，缺一个就停在配置提示；线上流水线固定为网关地址，只依赖网关。外壳先登录（身份云 `/oauth/token` password 模式换令牌）再进备忘与共识两页，令牌只存内存、随写请求带 `Authorization: Bearer`。页面结构与读到的接口见 [Studio 页面参考](../api-references/studio.md)。
 
 ## 开发
 
@@ -87,7 +87,7 @@ cd ../cli
 cargo fmt --check
 cargo test --locked
 cargo clippy --locked -- -A warnings
-cargo run -- consensus list
+cargo run -- --provider http://localhost:8000 consensus list
 
 # Studio
 cd ../studio

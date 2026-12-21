@@ -26,20 +26,24 @@ v0.1 当前目标是打通 `Provider -> CLI -> Studio` 的最小闭环：
 ### 本地启动
 
 ```bash
+# 登录身份云（写操作要令牌；读操作不用）
+qtcloud-auth login
+
 # Provider
 cd src/provider
-# 默认写入不鉴权（QTCLOUD_CONNECT_AUTH=off），仅限本地联调
 go run cmd/server/main.go
 
-# CLI 写入一条真实共识
+# CLI 写入一条真实共识（--provider 指向本机）
 cd ../cli
-cargo run -- consensus create \
+cargo run -- --provider http://localhost:8000 consensus create \
   --title "Studio 优先上线共识页面" \
   --description "v0.1 先打通 CLI 写入、Provider 持久化、Studio 展示。"
 
-# Studio Web
+# Studio Web（两个构建参数都必给）
 cd ../studio
-flutter run -d chrome --dart-define=CONNECT_PROVIDER_ENDPOINT=http://localhost:8000
+flutter run -d chrome \
+  --dart-define=QTCLOUD_CONNECT_PROVIDER_URL=http://localhost:8000 \
+  --dart-define=QTCLOUD_AUTH_BASE_URL=https://api.quanttide.com/qtcloud-auth
 ```
 
 ### v0.1 验收
@@ -69,7 +73,7 @@ qtcloud-connect consensus confirm <consensus-id>
 qtcloud-connect consensus deprecate <consensus-id>
 ```
 
-`--endpoint` 可覆盖默认 Provider 地址 `http://localhost:8000`。Provider 打开写入鉴权（`QTCLOUD_CONNECT_AUTH=on`）后，写入需身份云用户凭据；CLI 目前只发 `CONNECT_AUTH_TOKEN` 服务令牌，接入身份云属后续项。Studio 是静态 Web 产物，不能把服务令牌编入浏览器；公网部署应由认证网关或反向代理完成用户认证并代表 Studio 访问 Provider。
+默认数据面地址是生产网关 `https://api.quanttide.com/qtcloud-connect`，用 `--provider` 或 `QTCLOUD_CONNECT_PROVIDER_URL` 覆盖（本机联调指 `http://localhost:8000`）。写操作（`create` / `update` / `confirm` / `deprecate`）要身份云令牌：先 `qtcloud-auth login`，令牌从共享凭据文件 `~/.config/quanttide/credentials.json` 按身份云地址取（`--auth` 或 `QTCLOUD_CONNECT_AUTH_URL` 改地址，默认 `https://api.quanttide.com/qtcloud-auth`），取不到直接报错、不静默降级；读操作（`list` / `show`）不需要令牌。线上客户端只依赖 API 网关地址，不直连 Provider 的 FC 地址。Studio 是静态 Web 产物，令牌由登录页向身份云换来、只存内存，不把服务令牌编入浏览器。
 
 ### 共识图编辑
 
