@@ -22,6 +22,7 @@
 ### Changed
 
 - Studio: 共识追溯页面不再自带导航栏，导航由外壳统一承载。
+- 发布: `release-cli` 工作流修正版本号输出与 crates.io 查询（去掉 `v` 前缀、带 User-Agent），`publish-crate` 不再因 403 失败。
 
 ## [0.1.0] - 2026-08-31
 
