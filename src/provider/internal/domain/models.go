@@ -53,3 +53,28 @@ type ConsensusGraph struct {
 	CreatedAt     time.Time                             `json:"created_at"`
 	UpdatedAt     time.Time                             `json:"updated_at"`
 }
+
+// Memo 是一次沟通的收口记录。
+//
+// 它把「哪些人、在什么时间、基于哪些消息、认了什么」冻结成一条可引用、可追溯的结论。
+// 状态机：open --settle--> settled --archive--> archived。
+type Memo struct {
+	ID               string     `json:"id"`
+	Title            string     `json:"title"`
+	Body             string     `json:"body"`
+	Status           string     `json:"status"` // "open" / "settled" / "archived"
+	ConsensusID      *string    `json:"consensus_id"`
+	Participants     []string   `json:"participants"`
+	SourceMessageIDs []string   `json:"source_message_ids"`
+	SettledAt        *time.Time `json:"settled_at"`
+	SettledBy        *string    `json:"settled_by"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+// 备忘状态。
+const (
+	MemoStatusOpen     = "open"
+	MemoStatusSettled  = "settled"
+	MemoStatusArchived = "archived"
+)

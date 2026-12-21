@@ -166,6 +166,68 @@ func TestStorageWriteThenReadAcrossInstances(t *testing.T) {
 	}
 }
 
+// 收口先落共识再绑备忘：换个实例读，共识与备忘都在。
+func TestSettleMemoPersistsConfirmedConsensus(t *testing.T) {
+	dir := t.TempDir()
+	s, err := New(Config{Driver: "file", Path: dir})
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+
+	now := time.Date(2026, time.August, 24, 2, 3, 0, 0, time.UTC)
+	if err := s.AddMessage(&domain.Message{
+		ID: "msg-1", Content: "支付失败时应能一键重试。", Type: "user", CreatedAt: now,
+	}); err != nil {
+		t.Fatalf("AddMessage() error = %v", err)
+	}
+	if err := s.AddMemo(&domain.Memo{
+		ID:               "memo-1",
+		Title:            "支付超时处理方案",
+		Status:           domain.MemoStatusOpen,
+		SourceMessageIDs: []string{"msg-1"},
+		Participants:     []string{"user-xiaolin"},
+		CreatedAt:        now,
+		UpdatedAt:        now,
+	}); err != nil {
+		t.Fatalf("AddMemo() error = %v", err)
+	}
+
+	consensus := &domain.Consensus{
+		ID: "consensus-1", Title: "采用方案一", Description: "改动小、风险可控。",
+		Status: "confirmed", CreatedAt: now, UpdatedAt: now,
+	}
+	settled, err := s.SettleMemo("memo-1", consensus, nil, "user-xiaolin", "采用方案一。")
+	if err != nil {
+		t.Fatalf("SettleMemo() error = %v", err)
+	}
+	if settled == nil || settled.Status != domain.MemoStatusSettled || settled.ConsensusID == nil {
+		t.Fatalf("SettleMemo() = %#v", settled)
+	}
+
+	s2, err := New(Config{Driver: "file", Path: dir})
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	t.Cleanup(func() { _ = s2.Close() })
+
+	storedConsensus, err := s2.GetConsensus("consensus-1")
+	if err != nil {
+		t.Fatalf("GetConsensus() error = %v", err)
+	}
+	if storedConsensus == nil || storedConsensus.Status != "confirmed" {
+		t.Fatalf("读回共识 = %#v", storedConsensus)
+	}
+
+	storedMemo, err := s2.GetMemo("memo-1")
+	if err != nil {
+		t.Fatalf("GetMemo() error = %v", err)
+	}
+	if storedMemo == nil || storedMemo.ConsensusID == nil || *storedMemo.ConsensusID != "consensus-1" {
+		t.Fatalf("读回备忘 = %#v", storedMemo)
+	}
+}
+
 // 读失败一律报错，不吞成空集合。
 func TestStorageReadErrorFails(t *testing.T) {
 	s := &Storage{st: failingStorage{err: errors.New("403 AccessDenied")}}

@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## [0.1.0-alpha.3] - 2026-12-21
+
+### 新增
+
+- 按 API 文档实现备忘（Memo）数据面：`POST /memos`、`GET /memos`（`status` 过滤 + 分页）、`GET /memos/{id}`、`PUT /memos/{id}`、`POST /memos/{id}/messages`、`POST /memos/{id}/settle`、`POST /memos/{id}/archive`、`GET /memos/{id}/lineage`。
+- 备忘状态机 `open → settled → archived`：来源消息只追加；同一条消息不得跨备忘重复归属；`settle` 原子创建一条已确认共识并冻结 `body` / `consensus_id` / `participants` / `settled_at` / `settled_by`；`archived` 后全部字段只读；`lineage` 返回来源消息与共识。
+- 处理器按资源组拆分：共识关系独立为 `consensus_relations.go`，备忘新增 `memos.go`。
+
+### 变更
+
+- 分页起点收口为 `pageStart`，共识与备忘共用一套边界规则。
+
 ## [0.1.0-alpha.2] - 2026-12-21
 
 ### 变更

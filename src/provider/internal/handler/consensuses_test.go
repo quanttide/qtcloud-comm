@@ -17,11 +17,13 @@ import (
 
 func newTestRouter(t *testing.T) http.Handler {
 	t.Helper()
-	return newRouterWithAuth(t, nil, true)
+	_, router := newTestEnv(t, nil, true)
+	return router
 }
 
-// newRouterWithAuth 按生产装配拼出路由：处理器注册 + CORS + 健康检查。
-func newRouterWithAuth(t *testing.T, auth *identity.Client, authOff bool) http.Handler {
+// newTestEnv 按生产装配拼出存储与路由（处理器注册 + CORS + 健康检查），
+// 同时把存储句柄交给调用方播种假数据。
+func newTestEnv(t *testing.T, auth *identity.Client, authOff bool) (*storage.Storage, http.Handler) {
 	t.Helper()
 
 	s, err := storage.New(storage.Config{Driver: "file", Path: t.TempDir()})
@@ -36,7 +38,7 @@ func newRouterWithAuth(t *testing.T, auth *identity.Client, authOff bool) http.H
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
-	return httpx.CORS{AllowedOrigins: config.Load().AllowedOrigins}.Middleware(mux)
+	return s, httpx.CORS{AllowedOrigins: config.Load().AllowedOrigins}.Middleware(mux)
 }
 
 func doJSON(t *testing.T, router http.Handler, method string, path string, body any) *httptest.ResponseRecorder {
@@ -155,7 +157,7 @@ func TestWriteEndpointsRequireLoginWhenAuthEnabled(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	router := newRouterWithAuth(t, identity.New(srv.URL), false)
+	_, router := newTestEnv(t, identity.New(srv.URL), false)
 
 	unauthorized := doJSON(t, router, http.MethodPost, "/consensuses", map[string]string{
 		"title": "未授权写入",

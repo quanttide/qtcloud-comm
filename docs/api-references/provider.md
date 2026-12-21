@@ -28,7 +28,7 @@
 | 共识关系 | 已实现 |
 | 共识图 | 已实现 |
 | 消息摄取（`POST /messages` 等） | v0.2 规划 |
-| 备忘 | v0.3 规划 |
+| 备忘 | 已实现 |
 
 ## 运行
 
@@ -354,8 +354,6 @@ GET    /consensuses/{id}/relations?direction=incoming|outgoing|all
 ## 备忘 API
 
 备忘覆盖一次沟通从进行到收口的完整过程：创建、追加来源、标记共识、归档、追溯。
-
-以下为 v0.3 预留边界：数据模型与接口先固定口径，实现随后补齐。
 
 ```http
 POST   /memos

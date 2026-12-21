@@ -8,14 +8,16 @@ import (
 	"github.com/quanttide/qtcloud-connect/provider/internal/storage"
 )
 
-// Register 在 mux 上注册消息、共识、共识关系与共识图的全部路由。
+// Register 在 mux 上按资源组注册全部路由：消息、共识、共识关系、共识图、备忘。
 //
 // 读公开，写入需登录用户；账号系统关闭（authOff）时写入也放行。
 func Register(mux *http.ServeMux, s *storage.Storage, auth *identity.Client, authOff bool) {
 	// 创建处理器
 	messageHandler := NewMessageHandler(s)
 	consensusHandler := NewConsensusHandler(s, auth, authOff)
+	relationHandler := NewConsensusRelationHandler(s, auth, authOff)
 	graphHandler := NewConsensusGraphHandler(s, auth, authOff)
+	memoHandler := NewMemoHandler(s, auth, authOff)
 
 	// 消息 API
 	mux.HandleFunc("GET /messages", messageHandler.ListMessages)
@@ -28,12 +30,12 @@ func Register(mux *http.ServeMux, s *storage.Storage, auth *identity.Client, aut
 	mux.HandleFunc("PUT /consensuses/{id}", consensusHandler.UpdateConsensus)
 	mux.HandleFunc("POST /consensuses/confirm", consensusHandler.ConfirmConsensus)
 	mux.HandleFunc("POST /consensuses/deprecate", consensusHandler.DeprecateConsensus)
-	mux.HandleFunc("GET /consensuses/{id}/relations", graphHandler.ListConsensusRelations)
 
 	// 共识关系 API
-	mux.HandleFunc("POST /consensus-relations", graphHandler.CreateConsensusRelation)
-	mux.HandleFunc("GET /consensus-relations/{id}", graphHandler.GetConsensusRelation)
-	mux.HandleFunc("DELETE /consensus-relations/{id}", graphHandler.DeleteConsensusRelation)
+	mux.HandleFunc("POST /consensus-relations", relationHandler.CreateConsensusRelation)
+	mux.HandleFunc("GET /consensus-relations/{id}", relationHandler.GetConsensusRelation)
+	mux.HandleFunc("DELETE /consensus-relations/{id}", relationHandler.DeleteConsensusRelation)
+	mux.HandleFunc("GET /consensuses/{id}/relations", relationHandler.ListConsensusRelations)
 
 	// 共识图 API
 	mux.HandleFunc("POST /consensus-graphs", graphHandler.CreateConsensusGraph)
@@ -46,4 +48,14 @@ func Register(mux *http.ServeMux, s *storage.Storage, auth *identity.Client, aut
 	mux.HandleFunc("POST /consensus-graphs/{id}/relations", graphHandler.CreateConsensusGraphRelation)
 	mux.HandleFunc("POST /consensus-graphs/{id}/edges", graphHandler.AddConsensusGraphEdge)
 	mux.HandleFunc("DELETE /consensus-graphs/{id}/edges/{relation_id}", graphHandler.RemoveConsensusGraphEdge)
+
+	// 备忘 API
+	mux.HandleFunc("POST /memos", memoHandler.CreateMemo)
+	mux.HandleFunc("GET /memos", memoHandler.ListMemos)
+	mux.HandleFunc("GET /memos/{id}", memoHandler.GetMemo)
+	mux.HandleFunc("PUT /memos/{id}", memoHandler.UpdateMemo)
+	mux.HandleFunc("POST /memos/{id}/messages", memoHandler.AppendMemoMessages)
+	mux.HandleFunc("POST /memos/{id}/settle", memoHandler.SettleMemo)
+	mux.HandleFunc("POST /memos/{id}/archive", memoHandler.ArchiveMemo)
+	mux.HandleFunc("GET /memos/{id}/lineage", memoHandler.GetMemoLineage)
 }

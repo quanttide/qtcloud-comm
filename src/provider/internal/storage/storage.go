@@ -26,6 +26,9 @@ var (
 	ErrConsensusGraphEdge  = errors.New("consensus graph edge is invalid")
 	ErrConsensusImmutable  = errors.New("marked consensus is immutable")
 	ErrMessageImmutable    = errors.New("message content is immutable")
+	ErrMemoState           = errors.New("memo state does not allow this change")
+	ErrMessageNotFound     = errors.New("message not found")
+	ErrMessageOwned        = errors.New("message already belongs to another memo")
 )
 
 // Config 是持久层配置。Path 的语义随驱动变：file 是目录，oss 是桶名；Key 是 oss 的对象键前缀。
@@ -49,6 +52,7 @@ const (
 	collectionGraphs             = "consensus_graphs"
 	collectionGraphNodes         = "consensus_graph_nodes"
 	collectionGraphEdges         = "consensus_graph_edges"
+	collectionMemos              = "memos"
 )
 
 // Storage 是数据存储层：接口按领域定，底层交给 quanttide-core 的 storage 驱动。
@@ -870,6 +874,298 @@ func (s *Storage) RemoveConsensusGraphEdge(graphID, relationID string) (*domain.
 		return nil, err
 	}
 	return s.getConsensusGraphLocked(graphID)
+}
+
+// ---------- 备忘 ----------
+
+// AddMemo 添加备忘：来源消息必须存在，且不得已被其它备忘占用。
+func (s *Storage) AddMemo(memo *domain.Memo) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var memos []*domain.Memo
+	if err := s.load(collectionMemos, &memos); err != nil {
+		return err
+	}
+	for _, existing := range memos {
+		if existing.ID == memo.ID {
+			return fmt.Errorf("storage: memos/%s: already exists", memo.ID)
+		}
+	}
+	if err := s.assertMessageIDsFreeLocked(memos, memo.SourceMessageIDs, ""); err != nil {
+		return err
+	}
+	memos = append(memos, memo)
+	return s.save(collectionMemos, memos)
+}
+
+// GetMemo 获取备忘，不存在返回 nil。
+func (s *Storage) GetMemo(id string) (*domain.Memo, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.getMemoLocked(id)
+}
+
+func (s *Storage) getMemoLocked(id string) (*domain.Memo, error) {
+	var memos []*domain.Memo
+	if err := s.load(collectionMemos, &memos); err != nil {
+		return nil, err
+	}
+	for _, memo := range memos {
+		if memo.ID == id {
+			return memo, nil
+		}
+	}
+	return nil, nil
+}
+
+// ListMemos 列出备忘，可按状态过滤（按创建时间）。
+func (s *Storage) ListMemos(status *string) ([]*domain.Memo, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var memos []*domain.Memo
+	if err := s.load(collectionMemos, &memos); err != nil {
+		return nil, err
+	}
+	out := make([]*domain.Memo, 0, len(memos))
+	for _, memo := range memos {
+		if status != nil && memo.Status != *status {
+			continue
+		}
+		out = append(out, memo)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].ID < out[j].ID
+		}
+		return out[i].CreatedAt.Before(out[j].CreatedAt)
+	})
+	return out, nil
+}
+
+// UpdateMemo 修改备忘的标题与正文；只有 open 状态可改。
+func (s *Storage) UpdateMemo(id, title, body string) (*domain.Memo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var memos []*domain.Memo
+	if err := s.load(collectionMemos, &memos); err != nil {
+		return nil, err
+	}
+	for _, memo := range memos {
+		if memo.ID != id {
+			continue
+		}
+		if memo.Status != domain.MemoStatusOpen {
+			return nil, ErrMemoState
+		}
+		memo.Title = title
+		memo.Body = body
+		memo.UpdatedAt = time.Now().UTC()
+		if err := s.save(collectionMemos, memos); err != nil {
+			return nil, err
+		}
+		return memo, nil
+	}
+	return nil, nil
+}
+
+// AppendMemoMessages 追加来源消息：只增不删，同一条消息不得跨备忘重复归属。
+func (s *Storage) AppendMemoMessages(id string, messageIDs []string) (*domain.Memo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var memos []*domain.Memo
+	if err := s.load(collectionMemos, &memos); err != nil {
+		return nil, err
+	}
+	var memo *domain.Memo
+	for _, existing := range memos {
+		if existing.ID == id {
+			memo = existing
+			break
+		}
+	}
+	if memo == nil {
+		return nil, nil
+	}
+	if memo.Status != domain.MemoStatusOpen {
+		return nil, ErrMemoState
+	}
+
+	ids := uniqueIDs(messageIDs)
+	if err := s.assertMessageIDsFreeLocked(memos, ids, memo.ID); err != nil {
+		return nil, err
+	}
+	added := false
+	for _, messageID := range ids {
+		if containsID(memo.SourceMessageIDs, messageID) {
+			continue
+		}
+		memo.SourceMessageIDs = append(memo.SourceMessageIDs, messageID)
+		added = true
+	}
+	if !added {
+		return memo, nil
+	}
+	memo.UpdatedAt = time.Now().UTC()
+	if err := s.save(collectionMemos, memos); err != nil {
+		return nil, err
+	}
+	return memo, nil
+}
+
+// SettleMemo 收口：原子创建一条已确认共识并绑定到备忘，同时冻结拍板人、参与人与时间。
+func (s *Storage) SettleMemo(
+	id string,
+	consensus *domain.Consensus,
+	participants []string,
+	settledBy,
+	body string,
+) (*domain.Memo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var memos []*domain.Memo
+	if err := s.load(collectionMemos, &memos); err != nil {
+		return nil, err
+	}
+	var memo *domain.Memo
+	for _, existing := range memos {
+		if existing.ID == id {
+			memo = existing
+			break
+		}
+	}
+	if memo == nil {
+		return nil, nil
+	}
+	if memo.Status != domain.MemoStatusOpen {
+		return nil, ErrMemoState
+	}
+
+	var consensuses []*domain.Consensus
+	if err := s.load(collectionConsensuses, &consensuses); err != nil {
+		return nil, err
+	}
+	for _, existing := range consensuses {
+		if existing.ID == consensus.ID {
+			return nil, fmt.Errorf("storage: consensuses/%s: already exists", consensus.ID)
+		}
+	}
+	consensuses = append(consensuses, consensus)
+	// 先落共识：备忘一旦绑定 consensus_id，被指向的共识必须已经存在。
+	if err := s.save(collectionConsensuses, consensuses); err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	consensusID := consensus.ID
+	settledByValue := settledBy
+	memo.Status = domain.MemoStatusSettled
+	memo.ConsensusID = &consensusID
+	memo.Body = body
+	if participants != nil {
+		memo.Participants = participants
+	}
+	if memo.Participants == nil {
+		memo.Participants = []string{}
+	}
+	memo.SettledAt = &now
+	memo.SettledBy = &settledByValue
+	memo.UpdatedAt = now
+	if err := s.save(collectionMemos, memos); err != nil {
+		return nil, err
+	}
+	return memo, nil
+}
+
+// ArchiveMemo 归档：只有 settled 状态可归档，归档后全部字段只读。
+func (s *Storage) ArchiveMemo(id string) (*domain.Memo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var memos []*domain.Memo
+	if err := s.load(collectionMemos, &memos); err != nil {
+		return nil, err
+	}
+	for _, memo := range memos {
+		if memo.ID != id {
+			continue
+		}
+		if memo.Status != domain.MemoStatusSettled {
+			return nil, ErrMemoState
+		}
+		memo.Status = domain.MemoStatusArchived
+		memo.UpdatedAt = time.Now().UTC()
+		if err := s.save(collectionMemos, memos); err != nil {
+			return nil, err
+		}
+		return memo, nil
+	}
+	return nil, nil
+}
+
+// assertMessageIDsFreeLocked 校验消息存在，且未被 selfID 以外的备忘占用。
+func (s *Storage) assertMessageIDsFreeLocked(memos []*domain.Memo, messageIDs []string, selfID string) error {
+	ids := uniqueIDs(messageIDs)
+	if len(ids) == 0 {
+		return nil
+	}
+
+	var messages []*domain.Message
+	if err := s.load(collectionMessages, &messages); err != nil {
+		return err
+	}
+	known := make(map[string]struct{}, len(messages))
+	for _, message := range messages {
+		known[message.ID] = struct{}{}
+	}
+	for _, id := range ids {
+		if _, ok := known[id]; !ok {
+			return fmt.Errorf("storage: messages/%s: %w", id, ErrMessageNotFound)
+		}
+	}
+
+	for _, memo := range memos {
+		if memo.ID == selfID {
+			continue
+		}
+		for _, id := range ids {
+			if containsID(memo.SourceMessageIDs, id) {
+				return fmt.Errorf("storage: memos/%s: message %s: %w", memo.ID, id, ErrMessageOwned)
+			}
+		}
+	}
+	return nil
+}
+
+// uniqueIDs 去重并丢掉空串。
+func uniqueIDs(ids []string) []string {
+	seen := make(map[string]struct{}, len(ids))
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
+}
+
+// containsID 判断 ID 是否已在集合中。
+func containsID(ids []string, id string) bool {
+	for _, existing := range ids {
+		if existing == id {
+			return true
+		}
+	}
+	return false
 }
 
 // ---------- 内部辅助 ----------

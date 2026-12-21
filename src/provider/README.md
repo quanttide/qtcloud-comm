@@ -68,7 +68,7 @@ JSON 数组），读写走 `quanttide-core` 的 storage 对象面，驱动换成
 不需要迁移已有正本。
 
 - 集合：`messages`、`consensuses`、`relations`、`consensus_relations`、
-  `consensus_graphs`、`consensus_graph_nodes`、`consensus_graph_edges`。
+  `consensus_graphs`、`consensus_graph_nodes`、`consensus_graph_edges`、`memos`。
 - 读失败一律报错，不吞成空集合；集合不存在才按空起步。
 
 ## 鉴权

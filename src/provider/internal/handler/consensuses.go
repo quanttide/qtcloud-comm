@@ -107,14 +107,7 @@ func (h *ConsensusHandler) ListConsensuses(w http.ResponseWriter, r *http.Reques
 		pageSize = maxConsensusPageSize
 	}
 	total := len(consensuses)
-	totalPages := (total + pageSize - 1) / pageSize
-	start := total
-	if page <= totalPages {
-		start = (page - 1) * pageSize
-	}
-	if total == 0 || start > total {
-		start = total
-	}
+	start := pageStart(page, pageSize, total)
 	end := start + pageSize
 	if end > total {
 		end = total
