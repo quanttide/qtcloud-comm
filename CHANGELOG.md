@@ -11,9 +11,13 @@
 
 ### Added
 
-- Studio: 导航栏上线备忘与共识两个入口，应用启动进入备忘页面。
+- Studio: 导航栏按消息、备忘、共识排列，登录后默认进入消息页面。
+- Studio: 新增只读消息页面，读取 `GET /messages` 与 `GET /messages/{id}`，展示正文、生产者类型、创建与更新时间。
+- Provider: 版本收口到 `0.1.0-alpha.5`，消息只读 API 与鉴权行为不变。
+- Studio: 版本收口到 `0.1.0-alpha.4`。
+- 文档: Studio 页面参考补消息页面 ASCII，用户指南、开发指南与 README 同步三页导航。
 - Studio: 新增备忘页面，读取备忘列表与血缘，支持状态筛选与刷新，并可新建备忘、编辑、追加来源、标记共识与归档。
-- 文档: 新增 [Studio 页面参考](docs/api-references/studio.md)，用 ASCII 描述两个配套页面，并列出两个页面的可写字段矩阵。
+- 文档: 新增 [Studio 页面参考](docs/api-references/studio.md)，用 ASCII 描述配套页面，并列出可写字段矩阵。
 - 部署: Studio 上线，新增 `manifests/terraform/studio.tf`（桶、CDN、HTTPS 强制与 DNS）与 `.github/workflows/release-studio.yml`（`studio/*` 标签触发，门禁后构建并发布），产物落在 `qtcloud-connect-studio` 桶与 `studio.connect.cloud.quanttide.com`。
 - 鉴权: 对齐 qtcloud-consult 的惯例：Provider 写接口一律要身份云凭据（移除 `QTCLOUD_CONNECT_AUTH` 开关）；Studio 加登录页与外壳门控（`QTCLOUD_CONNECT_PROVIDER_URL` + `QTCLOUD_AUTH_BASE_URL`）；CLI 改从 `qtcloud-auth login` 写下的共享凭据文件按身份云地址取令牌（写操作要令牌、读操作不要，移除 `CONNECT_AUTH_TOKEN`）。
 - 网关: `qtcloud-connect` 的 30 条业务路由与健康检查登记进 `quanttide-platform/scripts/api-gateway/deploy.sh` 并发布到 RELEASE：去掉旧 `/api` 前缀、补齐 8 条备忘路由，透传 `Authorization` 与列表/筛选查询参数。

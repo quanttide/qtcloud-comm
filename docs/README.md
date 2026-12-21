@@ -15,7 +15,7 @@
 ### [用户指南](user-guide/README.md)
 面向最终用户的操作文档，帮助用户了解和使用系统功能。
 - CLI 记录共识
-- Studio 查看备忘与共识
+- Studio 查看消息、备忘与共识
 - 常见问题
 - [沟通渠道卡片集（lite）](../src/studio/doc/user-guide/index.md)：卡片字段，以及渠道不绑定平台、先手动管理的口径
 
@@ -35,7 +35,7 @@
 - Provider API 接口文档
 - 共识 API 接口文档
 - CLI 共识命令示例
-- [Studio 页面参考](api-references/studio.md)：导航与备忘、共识两个页面
+- [Studio 页面参考](api-references/studio.md)：导航与消息、备忘、共识三个页面
 
 ## 快速导航
 

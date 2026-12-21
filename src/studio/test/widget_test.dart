@@ -8,6 +8,7 @@ import 'package:qtcloud_connect_studio/models/consensus.dart';
 import 'package:qtcloud_connect_studio/models/memo.dart';
 import 'package:qtcloud_connect_studio/screens/consensus_traceability_screen.dart';
 import 'package:qtcloud_connect_studio/screens/memo_screen.dart';
+import 'package:qtcloud_connect_studio/screens/message_screen.dart';
 import 'package:qtcloud_connect_studio/screens/studio_home_shell.dart';
 import 'package:qtcloud_connect_studio/services/consensus_api.dart';
 
@@ -22,7 +23,7 @@ void main() {
     expect(find.textContaining('QTCLOUD_CONNECT_PROVIDER_URL'), findsOneWidget);
   });
 
-  testWidgets('app asks for login before showing memos and consensus', (
+  testWidgets('app asks for login before showing the workbench', (
     tester,
   ) async {
     final auth = AuthClient(
@@ -48,8 +49,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('登录后查看备忘与共识'), findsOneWidget);
-    expect(find.text('备忘'), findsNothing);
+    expect(find.text('登录后查看消息、备忘与共识'), findsOneWidget);
+    expect(find.text('消息'), findsNothing);
 
     await tester.enterText(
       find.byKey(const Key('login-username-field')),
@@ -62,16 +63,33 @@ void main() {
     await tester.tap(find.text('登录'));
     await tester.pumpAndSettle();
 
-    expect(find.text('备忘'), findsWidgets);
+    expect(find.text('消息'), findsWidgets);
+    expect(find.text('备忘'), findsOneWidget);
     expect(find.text('共识'), findsOneWidget);
   });
 
-  testWidgets('navigation rail switches between memos and consensus', (
+  testWidgets('navigation rail switches messages, memos and consensus', (
     tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: StudioHomeShell(
+          messageScreen: MessageScreen(
+            loadMessages: () async => const [
+              Message(
+                id: 'msg-message-page',
+                content: '消息页面里的原始记录。',
+                type: 'user',
+                createdAt: '2026-08-23T09:00:00Z',
+              ),
+            ],
+            loadMessage: (messageId) async => const Message(
+              id: 'msg-message-page',
+              content: '消息页面里的原始记录。',
+              type: 'user',
+              createdAt: '2026-08-23T09:00:00Z',
+            ),
+          ),
           memoScreen: MemoScreen(
             loadMemos: (_) async => const [
               Memo(
@@ -111,8 +129,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('消息页面里的原始记录。'), findsWidgets);
+    expect(find.text('消息详情'), findsOneWidget);
+    expect(find.text('支付超时处理方案'), findsNothing);
+
+    await tester.tap(find.text('备忘'));
+    await tester.pumpAndSettle();
+
     expect(find.text('支付超时处理方案'), findsWidgets);
-    expect(find.text('尚未收口，暂无可追溯结论。'), findsOneWidget);
+    expect(find.text('消息详情'), findsNothing);
 
     await tester.tap(find.text('共识'));
     await tester.pumpAndSettle();
@@ -121,10 +146,10 @@ void main() {
     expect(find.text('CLI 可以记录真实共识'), findsOneWidget);
     expect(find.text('支付超时处理方案'), findsNothing);
 
-    await tester.tap(find.text('备忘'));
+    await tester.tap(find.text('消息'));
     await tester.pumpAndSettle();
 
-    expect(find.text('支付超时处理方案'), findsWidgets);
+    expect(find.text('消息页面里的原始记录。'), findsWidgets);
     expect(find.text('共识追溯图'), findsNothing);
   });
 

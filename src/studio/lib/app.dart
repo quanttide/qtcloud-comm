@@ -4,11 +4,12 @@ import 'auth/session.dart';
 import 'screens/consensus_traceability_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/memo_screen.dart';
+import 'screens/message_screen.dart';
 import 'screens/studio_home_shell.dart';
 import 'services/consensus_api.dart';
 import 'state/session_controller.dart';
 
-/// 量潮沟通云工作台外壳：地址齐了先登录，登录后进备忘与共识；缺配置先提示怎么配。
+/// 量潮沟通云工作台外壳：地址齐了先登录，登录后进消息、备忘与共识；缺配置先提示怎么配。
 class QtCloudConnectApp extends StatefulWidget {
   /// 构造外壳。
   const QtCloudConnectApp({
@@ -98,6 +99,7 @@ class _QtCloudConnectAppState extends State<QtCloudConnectApp> {
           );
         }
         return StudioHomeShell(
+          messageScreen: MessageScreen(apiClient: api),
           memoScreen: MemoScreen(apiClient: api),
           consensusScreen: ConsensusTraceabilityScreen(apiClient: api),
         );

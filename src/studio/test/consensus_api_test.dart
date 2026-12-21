@@ -6,6 +6,63 @@ import 'package:http/testing.dart';
 import 'package:qtcloud_connect_studio/services/consensus_api.dart';
 
 void main() {
+  test('listMessages reads the bare provider array', () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/messages');
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'msg-1',
+            'content': '支付失败的时候，用户应该能一键重试。',
+            'type': 'user',
+            'created_at': '2026-08-24T01:17:00Z',
+          },
+        ]),
+        200,
+        headers: const {'content-type': 'application/json'},
+      );
+    });
+
+    final api = ConsensusApiClient(
+      endpoint: 'http://provider.test',
+      client: client,
+    );
+
+    final messages = await api.listMessages();
+
+    expect(messages, hasLength(1));
+    expect(messages.first.id, 'msg-1');
+    expect(messages.first.content, '支付失败的时候，用户应该能一键重试。');
+  });
+
+  test('getMessage reads one provider message', () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/messages/msg-1');
+      return http.Response(
+        jsonEncode({
+          'id': 'msg-1',
+          'content': '支付失败的时候，用户应该能一键重试。',
+          'type': 'user',
+          'created_at': '2026-08-24T01:17:00Z',
+          'updated_at': null,
+        }),
+        200,
+        headers: const {'content-type': 'application/json'},
+      );
+    });
+
+    final api = ConsensusApiClient(
+      endpoint: 'http://provider.test',
+      client: client,
+    );
+
+    final message = await api.getMessage('msg-1');
+
+    expect(message.id, 'msg-1');
+    expect(message.type, 'user');
+    expect(message.updatedAt, isNull);
+  });
+
   test('listConsensuses fetches every provider page', () async {
     final requestedPages = <int>[];
     final client = MockClient((request) async {

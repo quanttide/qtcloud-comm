@@ -2,10 +2,17 @@ import 'package:flutter/material.dart';
 
 import 'consensus_traceability_screen.dart';
 import 'memo_screen.dart';
+import 'message_screen.dart';
 
 class StudioHomeShell extends StatefulWidget {
-  const StudioHomeShell({super.key, this.memoScreen, this.consensusScreen});
+  const StudioHomeShell({
+    super.key,
+    this.messageScreen,
+    this.memoScreen,
+    this.consensusScreen,
+  });
 
+  final Widget? messageScreen;
   final Widget? memoScreen;
   final Widget? consensusScreen;
 
@@ -19,7 +26,8 @@ class _StudioHomeShellState extends State<StudioHomeShell> {
   @override
   Widget build(BuildContext context) {
     final page = switch (_index) {
-      0 => widget.memoScreen ?? const MemoScreen(),
+      0 => widget.messageScreen ?? const MessageScreen(),
+      1 => widget.memoScreen ?? const MemoScreen(),
       _ => widget.consensusScreen ?? const ConsensusTraceabilityScreen(),
     };
     return Scaffold(
@@ -31,6 +39,11 @@ class _StudioHomeShellState extends State<StudioHomeShell> {
               labelType: NavigationRailLabelType.all,
               onDestinationSelected: (index) => setState(() => _index = index),
               destinations: const [
+                NavigationRailDestination(
+                  icon: Icon(Icons.chat_bubble_outline),
+                  selectedIcon: Icon(Icons.chat_bubble),
+                  label: Text('消息'),
+                ),
                 NavigationRailDestination(
                   icon: Icon(Icons.sticky_note_2_outlined),
                   selectedIcon: Icon(Icons.sticky_note_2),

@@ -6,7 +6,7 @@ import '../auth/session.dart';
 
 /// 登录页：账号密码换令牌，成功后由外壳切进工作台。
 ///
-/// 备忘与共识要登录才出——它们是数据面上的真东西，不登录不给。
+/// 消息、备忘与共识要登录才出——它们是数据面上的真东西，不登录不给。
 class LoginScreen extends StatefulWidget {
   /// 构造登录页。
   const LoginScreen({super.key, required this.auth, required this.onLoggedIn});
@@ -101,10 +101,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('登录后查看备忘与共识', style: theme.textTheme.titleLarge),
+                      Text('登录后查看消息、备忘与共识', style: theme.textTheme.titleLarge),
                       const SizedBox(height: 8),
                       Text(
-                        '备忘与共识放在数据面上，登录后按你的账号给。',
+                        '消息、备忘与共识放在数据面上，登录后按你的账号给。',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.outline,
                         ),

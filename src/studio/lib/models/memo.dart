@@ -1,27 +1,7 @@
 import 'consensus.dart';
+import 'message.dart';
 
-class Message {
-  const Message({
-    required this.id,
-    required this.content,
-    required this.type,
-    required this.createdAt,
-  });
-
-  final String id;
-  final String content;
-  final String type;
-  final String createdAt;
-
-  factory Message.fromJson(Map<String, dynamic> json) {
-    return Message(
-      id: json['id'] as String? ?? '',
-      content: json['content'] as String? ?? '',
-      type: json['type'] as String? ?? '',
-      createdAt: json['created_at'] as String? ?? '',
-    );
-  }
-}
+export 'message.dart';
 
 class Memo {
   const Memo({

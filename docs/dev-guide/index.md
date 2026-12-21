@@ -35,7 +35,7 @@ v0.2 起做四件事：
 - 摄取与映射（待建）：读镜像或行数据，按来源 id 幂等写入 Message，保留平台引用；先做成批处理工具，可挂 CLI，不进入 Provider 在线路径。
 - Provider：Message、Consensus、Relation、ConsensusGraph 的持久化与 HTTP API，是事实源。
 - CLI：共识创建、查询、确认与废弃，兼作批处理与脚本入口。
-- Studio：备忘页面与共识图页面，备忘页面管创建、收口与归档，共识图支持节点编辑与人工确认。
+- Studio：消息、备忘与共识图页面，消息页只读原始记录，备忘页管创建、收口与归档，共识图支持节点编辑与人工确认。
 - 业务层：qtrecurit 等消费共识与消息，产出报告、话术与推荐。
 
 数据流一句话：适配层取数，摄取向领域模型，Provider 持久化，CLI 与 Studio 操作确认，业务层产出。
@@ -71,7 +71,7 @@ Rust、clap 与 ureq。移除飞书能力后保留 `consensus`；若摄取放这
 
 ### Studio
 
-Flutter。构建参数 `QTCLOUD_CONNECT_PROVIDER_URL` 与 `QTCLOUD_AUTH_BASE_URL` 都必给，缺一个就停在配置提示；线上流水线固定为网关地址，只依赖网关。外壳先登录（身份云 `/oauth/token` password 模式换令牌）再进备忘与共识两页，令牌只存内存、随写请求带 `Authorization: Bearer`。页面结构与读到的接口见 [Studio 页面参考](../api-references/studio.md)。
+Flutter。构建参数 `QTCLOUD_CONNECT_PROVIDER_URL` 与 `QTCLOUD_AUTH_BASE_URL` 都必给，缺一个就停在配置提示；线上流水线固定为网关地址，只依赖网关。外壳先登录（身份云 `/oauth/token` password 模式换令牌）再进消息、备忘与共识三页，令牌只存内存、随请求带 `Authorization: Bearer`。页面结构与读到的接口见 [Studio 页面参考](../api-references/studio.md)。
 
 ## 开发
 

@@ -71,6 +71,20 @@ class ConsensusApiClient {
     return List.unmodifiable(consensuses);
   }
 
+  Future<List<Message>> listMessages() async {
+    final values = await _requestList('/messages');
+    return values
+        .whereType<Map<String, dynamic>>()
+        .map(Message.fromJson)
+        .where((item) => item.id.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  Future<Message> getMessage(String id) async {
+    final decoded = await _request('GET', '/messages/$id');
+    return Message.fromJson(decoded);
+  }
+
   Future<List<Memo>> listMemos({String? status}) async {
     const pageSize = 100;
     final memos = <Memo>[];
@@ -329,7 +343,33 @@ class ConsensusApiClient {
     return ConsensusGraph.fromJson(decoded);
   }
 
+  Future<List<dynamic>> _requestList(String path) async {
+    final decoded = await _send('GET', path);
+    if (decoded == null) {
+      return const <dynamic>[];
+    }
+    if (decoded is! List<dynamic>) {
+      throw const FormatException('Unexpected list response');
+    }
+    return decoded;
+  }
+
   Future<Map<String, dynamic>> _request(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+  }) async {
+    final decoded = await _send(method, path, body: body);
+    if (decoded == null) {
+      return const <String, dynamic>{};
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected object response');
+    }
+    return decoded;
+  }
+
+  Future<Object?> _send(
     String method,
     String path, {
     Map<String, Object?>? body,
@@ -363,13 +403,9 @@ class ConsensusApiClient {
       );
     }
     if (response.body.trim().isEmpty) {
-      return const <String, dynamic>{};
+      return null;
     }
-    final decoded = jsonDecode(response.body);
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Unexpected object response');
-    }
-    return decoded;
+    return jsonDecode(response.body);
   }
 }
 

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [0.1.0-alpha.5] - 2026-12-22
+
+### 变更
+
+- 版本随 Studio 消息页面发布：`GET /messages` 与 `GET /messages/{id}` 沿用现有只读行为，接口与鉴权无变更。
+- `/healthz` 回读版本号同步为 `0.1.0-alpha.5`。
+
 ## [0.1.0-alpha.4] - 2026-12-21
 
 ### 变更

@@ -1,6 +1,8 @@
 # qtcloud-connect Studio
 
-Flutter 工作台：地址齐了先登录（身份云账号密码换令牌），登录后导航栏有备忘与共识两个入口，进入备忘页面。两个页面各自的结构与数据来源见 [Studio 页面参考](../../docs/api-references/studio.md)。
+Flutter 工作台：地址齐了先登录（身份云账号密码换令牌），登录后导航栏有消息、备忘与共识三个入口，进入消息页面。三个页面各自的结构与数据来源见 [Studio 页面参考](../../docs/api-references/studio.md)。
+
+消息页面从 Provider 加载原始消息列表与详情，左侧列表、右侧正文，只读；消息由适配层摄取进入 Provider，页面不提供写操作。
 
 备忘页面从 Provider 加载备忘列表与血缘，左侧列表、右侧收口详情，可按状态筛选与刷新；列表与详情之上可新建备忘、编辑、追加来源、标记共识与归档，写请求直接打到 Provider 接口。
 
@@ -32,8 +34,8 @@ flutter build web --release --base-href /
 推 `studio/*` 标签即上线，门禁（analyze / test）过了才构建上传：
 
 ```bash
-git tag studio/v0.1.0-alpha.3
-git push origin studio/v0.1.0-alpha.3
+git tag studio/v0.1.0-alpha.4
+git push origin studio/v0.1.0-alpha.4
 ```
 
 流水线为 `.github/workflows/release-studio.yml`：`flutter build web --release --no-web-resources-cdn`（`QTCLOUD_CONNECT_PROVIDER_URL` 与 `QTCLOUD_AUTH_BASE_URL` 固定为生产网关地址，只依赖网关）→ `ossutil cp` 到 `qtcloud-connect-studio` → 刷新 CDN。桶、CDN 域名、HTTPS 强制与 DNS 记录由 `manifests/terraform/studio.tf` 声明。

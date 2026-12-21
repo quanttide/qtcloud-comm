@@ -8,7 +8,7 @@
 | 文档 | 说明 |
 |------|------|
 | [Provider API](provider.md) | Go Provider 的接口清单、数据模型与错误响应 |
-| [Studio 页面参考](studio.md) | Flutter 工作台的导航与两个页面 |
+| [Studio 页面参考](studio.md) | Flutter 工作台的导航与三个页面 |
 
 端点的唯一口径在 [Provider API](provider.md)，页面的唯一口径在 [Studio 页面参考](studio.md)，本页只列概览，不重复接口清单。
 
@@ -26,7 +26,7 @@
 - 共识关系与共识图：DAG 组织
 - 备忘：创建、追加来源、收口、归档与血缘追溯（已实现），从消息自动草拟留到 v0.3
 
-Studio 用两个页面读取这些资源：备忘页面看收口记录，共识页面看共识图，见 [Studio 页面参考](studio.md)。
+Studio 用三个页面读取这些资源：消息页面看原始记录，备忘页面看收口记录，共识页面看共识图，见 [Studio 页面参考](studio.md)。
 
 ## CLI 示例
 

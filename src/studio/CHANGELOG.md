@@ -4,6 +4,20 @@
 推 tag 后由 `.github/workflows/release-studio.yml` 构建 Flutter Web 并发布到
 `qtcloud-connect-studio` 桶与 CDN `studio.connect.cloud.quanttide.com`。
 
+## [0.1.0-alpha.4] - 2026-12-22
+
+### Added
+
+- 消息页面：从 Provider 加载 `GET /messages` 列表与 `GET /messages/{id}` 详情，左列表右正文，支持刷新、加载与错误提示；消息正文不可修改，页面只读。
+- `lib/models/message.dart`：消息模型独立成文件，`lib/models/memo.dart` 继续导出，血缘与消息页共用。
+- `ConsensusApiClient` 新增 `listMessages()` 与 `getMessage(id)`；补裸数组响应的请求辅助方法。
+
+### Changed
+
+- 导航栏三个入口按消息、备忘、共识排列，登录后默认进入消息页面。
+- 登录页文案改为“登录后查看消息、备忘与共识”。
+- 文档：Studio 页面参考补消息页面 ASCII，用户指南、开发指南、README 同步三页导航与只读口径。
+
 ## [0.1.0-alpha.3] - 2026-12-21
 
 ### Changed

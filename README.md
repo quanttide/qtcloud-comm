@@ -12,7 +12,7 @@ qtcloud-connect/
 └── src/ # 源代码
     ├── provider/ # 后端服务提供者（Go）— 共识信息持久化和 API
     ├── cli/ # 命令行工具（Rust）— 邮件发送/模板/日志、共识手动更新
-    └── studio/ # 前端工作台（Flutter）— 共识追溯页面和用户工作站
+    └── studio/ # 前端工作台（Flutter）— 消息、备忘与共识追溯页面
 ```
 
 ## 共识追溯闭环
@@ -21,7 +21,7 @@ v0.1 当前目标是打通 `Provider -> CLI -> Studio` 的最小闭环：
 
 - Provider 使用 Go（持久层来自 `quanttide-core`，`file` / `oss` 双驱动）暴露共识、关系和共识图 API，保存共识标题、描述、状态、时间戳以及可扩展的 DAG 链路。
 - CLI 使用 `qtcloud-connect consensus` 创建、查看、更新、确认和废弃共识。
-- Studio 默认打开可编辑的共识追溯页面，从 Provider 读取图谱，支持新增/编辑共识、拖动节点、建立任意类型的 DAG 关联，以及移出节点或关联。
+- Studio 默认打开只读的消息页面，并可在导航栏切到备忘与共识追溯页面；共识页面从 Provider 读取图谱，支持新增/编辑共识、拖动节点、建立任意类型的 DAG 关联，以及移出节点或关联。
 
 ### 本地启动
 
