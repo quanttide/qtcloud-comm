@@ -38,8 +38,7 @@ go run cmd/server/main.go
 ```
 
 运行配置（环境变量全表）见 [`src/provider/README.md`](../../src/provider/README.md#配置)。
-要点：持久层由 `QTCLOUD_CONNECT_STORE_DRIVER` 选 `file` 或 `oss`；`QTCLOUD_CONNECT_AUTH=on`
-时写接口要求身份云用户凭据，`GET` 接口公开。
+要点：持久层由 `QTCLOUD_CONNECT_STORE_DRIVER` 选 `file` 或 `oss`；写接口一律要求身份云用户凭据（`Authorization: Bearer`），`GET` 接口公开。
 
 ## 数据模型
 
@@ -582,12 +581,12 @@ CONNECT_ALLOWED_ORIGINS=https://studio.connect.cloud.quanttide.com,https://previ
 
 ## 鉴权
 
-`GET` 接口公开；写入接口（`POST` / `PUT` / `DELETE`）在 `QTCLOUD_CONNECT_AUTH=on` 时要求
+`GET` 接口公开；写入接口（`POST` / `PUT` / `DELETE`）一律要求
 `Authorization: Bearer <qtcloud-auth 用户凭据>`，由身份云 `/userinfo` 校验（JWT 与 PAT 均覆盖）。
 缺凭据或凭据无效回 `401` 并带 `WWW-Authenticate` 挑战头，身份云不可用回 `502`。
 
-`QTCLOUD_CONNECT_AUTH` 默认 `off`（写入不鉴权，仅限本地联调）。共享令牌 `CONNECT_AUTH_TOKEN`
-已移除；公网部署仍必须放在用户级认证、HTTPS 与限流网关之后。
+没有关闭开关。凭据由调用方自备：Studio 登录页用账号密码换令牌（`/oauth/token` password 模式），
+CLI 用 `CONNECT_AUTH_TOKEN` 环境变量带令牌，不猜不降级。公网部署仍必须放在 HTTPS 与限流网关之后。
 
 ## 错误响应
 

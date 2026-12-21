@@ -58,7 +58,6 @@ resource "alicloud_fcv3_function" "this" {
     QTCLOUD_CONNECT_STORE_DRIVER  = "oss"
     QTCLOUD_CONNECT_STORE_PATH    = alicloud_oss_bucket.data.bucket
     QTCLOUD_CONNECT_STORE_KEY     = "qtcloud-connect"
-    QTCLOUD_CONNECT_AUTH          = var.connect_auth
     QTCLOUD_CONNECT_API_BASE_URL  = var.connect_api_base_url
     CONNECT_ALLOWED_ORIGINS       = var.connect_allowed_origins
     QTCLOUD_OSS_ENDPOINT          = var.oss_endpoint

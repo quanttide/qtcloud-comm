@@ -32,8 +32,6 @@ type Config struct {
 
 	// APIBaseURL 是 API 网关基址，派生身份云 <base>/qtcloud-auth。
 	APIBaseURL string
-	// AuthOff 关闭账号系统（仅本地联调）；关闭时写接口不鉴权。
-	AuthOff bool
 
 	// AllowedOrigins 是 CORS 白名单；为空时只放行 Studio 正式域名。
 	AllowedOrigins []string
@@ -67,7 +65,6 @@ func Load() *Config {
 		OSSAccessKeyID:     env.String("QTCLOUD_OSS_ACCESS_KEY_ID", ""),
 		OSSAccessKeySecret: env.String("QTCLOUD_OSS_ACCESS_KEY_SECRET", ""),
 		APIBaseURL:         env.BaseURL("QTCLOUD_CONNECT_API_BASE_URL", "https://api.quanttide.com"),
-		AuthOff:            !strings.EqualFold(env.String("QTCLOUD_CONNECT_AUTH", "off"), "on"),
 		AllowedOrigins:     allowedOrigins(env.String("CONNECT_ALLOWED_ORIGINS", "")),
 	}
 }

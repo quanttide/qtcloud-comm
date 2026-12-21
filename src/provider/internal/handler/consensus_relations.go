@@ -18,12 +18,11 @@ const maxRelationTypeLength = 100
 type ConsensusRelationHandler struct {
 	storage *storage.Storage
 	auth    *identity.Client
-	authOff bool
 }
 
 // NewConsensusRelationHandler 创建新的共识关系处理器。
-func NewConsensusRelationHandler(s *storage.Storage, auth *identity.Client, authOff bool) *ConsensusRelationHandler {
-	return &ConsensusRelationHandler{storage: s, auth: auth, authOff: authOff}
+func NewConsensusRelationHandler(s *storage.Storage, auth *identity.Client) *ConsensusRelationHandler {
+	return &ConsensusRelationHandler{storage: s, auth: auth}
 }
 
 type createConsensusRelationRequest struct {
@@ -39,7 +38,7 @@ type consensusRelationListResponse struct {
 
 // CreateConsensusRelation 创建共识之间的关系。
 func (h *ConsensusRelationHandler) CreateConsensusRelation(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req createConsensusRelationRequest
@@ -92,7 +91,7 @@ func (h *ConsensusRelationHandler) GetConsensusRelation(w http.ResponseWriter, r
 
 // DeleteConsensusRelation 删除共识关系并清理图内引用。
 func (h *ConsensusRelationHandler) DeleteConsensusRelation(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	relation, err := h.storage.GetConsensusRelation(r.PathValue("id"))

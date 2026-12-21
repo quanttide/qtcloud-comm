@@ -25,12 +25,11 @@ const (
 type ConsensusGraphHandler struct {
 	storage *storage.Storage
 	auth    *identity.Client
-	authOff bool
 }
 
 // NewConsensusGraphHandler 创建新的共识图处理器。
-func NewConsensusGraphHandler(s *storage.Storage, auth *identity.Client, authOff bool) *ConsensusGraphHandler {
-	return &ConsensusGraphHandler{storage: s, auth: auth, authOff: authOff}
+func NewConsensusGraphHandler(s *storage.Storage, auth *identity.Client) *ConsensusGraphHandler {
+	return &ConsensusGraphHandler{storage: s, auth: auth}
 }
 
 type createConsensusGraphRequest struct {
@@ -53,7 +52,7 @@ type graphEdgeRequest struct {
 
 // CreateConsensusGraph 创建共识图。
 func (h *ConsensusGraphHandler) CreateConsensusGraph(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req createConsensusGraphRequest
@@ -120,7 +119,7 @@ func (h *ConsensusGraphHandler) GetConsensusGraph(w http.ResponseWriter, r *http
 
 // UpdateConsensusGraph 更新共识图元数据。
 func (h *ConsensusGraphHandler) UpdateConsensusGraph(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req createConsensusGraphRequest
@@ -153,7 +152,7 @@ func (h *ConsensusGraphHandler) UpdateConsensusGraph(w http.ResponseWriter, r *h
 
 // AddConsensusGraphNode 将共识加入图。
 func (h *ConsensusGraphHandler) AddConsensusGraphNode(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req graphNodeRequest
@@ -188,7 +187,7 @@ func (h *ConsensusGraphHandler) AddConsensusGraphNode(w http.ResponseWriter, r *
 
 // RemoveConsensusGraphNode 从图中移除共识。
 func (h *ConsensusGraphHandler) RemoveConsensusGraphNode(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	graph, err := h.storage.RemoveConsensusGraphNode(r.PathValue("id"), r.PathValue("consensus_id"))
@@ -205,7 +204,7 @@ func (h *ConsensusGraphHandler) RemoveConsensusGraphNode(w http.ResponseWriter, 
 
 // UpdateConsensusGraphNodePosition 保存图中节点的画布位置。
 func (h *ConsensusGraphHandler) UpdateConsensusGraphNodePosition(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req updateGraphNodePositionRequest
@@ -240,7 +239,7 @@ func (h *ConsensusGraphHandler) UpdateConsensusGraphNodePosition(w http.Response
 
 // AddConsensusGraphEdge 将共识关系加入图。
 func (h *ConsensusGraphHandler) AddConsensusGraphEdge(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req graphEdgeRequest

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [0.1.0-alpha.4] - 2026-12-21
+
+### 变更
+
+- 写接口统一要求身份云凭据（`Authorization: Bearer`，JWT 或 PAT），移除 `QTCLOUD_CONNECT_AUTH` 关闭开关；读接口仍公开。对齐 qtcloud-consult 的鉴权惯例：Studio 登录后带令牌，CLI 由 `CONNECT_AUTH_TOKEN` 携带。
+
 ## [0.1.0-alpha.3] - 2026-12-21
 
 ### 新增

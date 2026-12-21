@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quanttide/quanttide-auth-toolkit/packages/go/pkg/identity"
-
 	"github.com/quanttide/qtcloud-connect/provider/internal/domain"
 	"github.com/quanttide/qtcloud-connect/provider/internal/storage"
 )
@@ -54,7 +52,7 @@ func decodeMemo(t *testing.T, rec *httptest.ResponseRecorder) memoResponse {
 
 // 覆盖备忘从创建到归档的完整过程：创建、改稿、追加来源、收口、追溯、归档。
 func TestMemoLifecycleFollowsDoc(t *testing.T) {
-	s, router := newTestEnv(t, nil, true)
+	s, router := newTestEnv(t, newTestIdentity(t))
 	seedMessage(t, s, "msg-1", "支付失败的时候，用户应该能一键重试。")
 	seedMessage(t, s, "msg-2", "重试按钮别覆盖原有状态。")
 
@@ -209,7 +207,7 @@ func TestMemoLifecycleFollowsDoc(t *testing.T) {
 
 // 同一条消息不得同时属于多条备忘。
 func TestMemoRejectsMessageOwnedByAnotherMemo(t *testing.T) {
-	s, router := newTestEnv(t, nil, true)
+	s, router := newTestEnv(t, newTestIdentity(t))
 	seedMessage(t, s, "msg-1", "唯一的来源消息")
 
 	first := doJSON(t, router, http.MethodPost, "/memos", map[string]any{
@@ -244,7 +242,7 @@ func TestMemoRejectsMessageOwnedByAnotherMemo(t *testing.T) {
 
 // 只允许 open 归档之外的状态操作：归档 open 备忘是 409。
 func TestMemoArchiveRequiresSettledState(t *testing.T) {
-	_, router := newTestEnv(t, nil, true)
+	_, router := newTestEnv(t, newTestIdentity(t))
 
 	created := doJSON(t, router, http.MethodPost, "/memos", map[string]any{"title": "未收口备忘"})
 	if created.Code != http.StatusCreated {
@@ -276,7 +274,7 @@ func TestMemoArchiveRequiresSettledState(t *testing.T) {
 
 // 参数校验与状态过滤。
 func TestMemoValidatesRequestAndFiltersStatus(t *testing.T) {
-	s, router := newTestEnv(t, nil, true)
+	s, router := newTestEnv(t, newTestIdentity(t))
 	seedMessage(t, s, "msg-1", "来源")
 
 	if rec := doJSON(t, router, http.MethodPost, "/memos", map[string]any{"body": "缺标题"}); rec.Code != http.StatusBadRequest {
@@ -343,21 +341,11 @@ func TestMemoValidatesRequestAndFiltersStatus(t *testing.T) {
 	}
 }
 
-// 备忘写入同样受登录约束。
-func TestMemoWriteRequiresLoginWhenAuthEnabled(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/userinfo" || r.Header.Get("Authorization") != "Bearer user-token" {
-			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte(`{"error":"invalid_token"}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"sub":"u1","username":"tester"}`))
-	}))
-	t.Cleanup(srv.Close)
+// 备忘写入同样要登录：无凭据回 401，带令牌才放行。
+func TestMemoWriteRequiresLogin(t *testing.T) {
+	_, router := newTestEnv(t, newTestIdentity(t))
 
-	_, router := newTestEnv(t, identity.New(srv.URL), false)
-
-	unauthorized := doJSON(t, router, http.MethodPost, "/memos", map[string]any{"title": "未授权备忘"})
+	unauthorized := doJSONAnon(t, router, http.MethodPost, "/memos", map[string]any{"title": "未授权备忘"})
 	if unauthorized.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthorized memo create status = %d, body = %s", unauthorized.Code, unauthorized.Body.String())
 	}

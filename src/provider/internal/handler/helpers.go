@@ -28,12 +28,8 @@ func writeAuthError(w http.ResponseWriter, err error) {
 
 // requireUser 校验写入请求的凭据，成功后返回当前账号。
 //
-// 账号系统关闭（本地联调）时直接放行；启用却没装配身份云客户端时回 503，
-// 身份判定不可用就不放行。
-func requireUser(auth *identity.Client, authOff bool, w http.ResponseWriter, r *http.Request) (identity.User, bool) {
-	if authOff {
-		return identity.User{}, true
-	}
+// 写要认人：没装身份云客户端就回 503，身份判定不可用就不放行。
+func requireUser(auth *identity.Client, w http.ResponseWriter, r *http.Request) (identity.User, bool) {
 	if auth == nil {
 		writeError(w, "auth unavailable", http.StatusServiceUnavailable)
 		return identity.User{}, false

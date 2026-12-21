@@ -15,15 +15,36 @@ import (
 	"github.com/quanttide/qtcloud-connect/provider/internal/storage"
 )
 
+// testAuthToken 是假身份云上游认的令牌，写请求默认带它。
+const testAuthToken = "user-token"
+
+// newTestIdentity 起一个假身份云上游：只认 testAuthToken 的 /userinfo 请求。
+func newTestIdentity(t *testing.T) *identity.Client {
+	t.Helper()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/userinfo" || r.Header.Get("Authorization") != "Bearer "+testAuthToken {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":"invalid_token"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"sub":"u1","username":"tester"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	return identity.New(srv.URL)
+}
+
 func newTestRouter(t *testing.T) http.Handler {
 	t.Helper()
-	_, router := newTestEnv(t, nil, true)
+	_, router := newTestEnv(t, newTestIdentity(t))
 	return router
 }
 
 // newTestEnv 按生产装配拼出存储与路由（处理器注册 + CORS + 健康检查），
 // 同时把存储句柄交给调用方播种假数据。
-func newTestEnv(t *testing.T, auth *identity.Client, authOff bool) (*storage.Storage, http.Handler) {
+// auth 传 nil 时写请求会回 503（没装身份云客户端就不放行）。
+func newTestEnv(t *testing.T, auth *identity.Client) (*storage.Storage, http.Handler) {
 	t.Helper()
 
 	s, err := storage.New(storage.Config{Driver: "file", Path: t.TempDir()})
@@ -33,7 +54,7 @@ func newTestEnv(t *testing.T, auth *identity.Client, authOff bool) (*storage.Sto
 	t.Cleanup(func() { _ = s.Close() })
 
 	mux := http.NewServeMux()
-	Register(mux, s, auth, authOff)
+	Register(mux, s, auth)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
@@ -43,10 +64,23 @@ func newTestEnv(t *testing.T, auth *identity.Client, authOff bool) (*storage.Sto
 
 func doJSON(t *testing.T, router http.Handler, method string, path string, body any) *httptest.ResponseRecorder {
 	t.Helper()
-	return doJSONWithHeaders(t, router, method, path, body, nil)
+	return doJSONRaw(t, router, method, path, body, nil, true)
 }
 
+// doJSONWithHeaders 带自定义请求头；headers 没给 Authorization 时写请求仍带测试令牌。
 func doJSONWithHeaders(t *testing.T, router http.Handler, method string, path string, body any, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+	return doJSONRaw(t, router, method, path, body, headers, true)
+}
+
+// doJSONAnon 不带任何凭据：给「未授权写」的用例用。
+func doJSONAnon(t *testing.T, router http.Handler, method string, path string, body any) *httptest.ResponseRecorder {
+	t.Helper()
+	return doJSONRaw(t, router, method, path, body, nil, false)
+}
+
+// doJSONRaw 发请求。写方法且没指定 Authorization 时默认带 testAuthToken。
+func doJSONRaw(t *testing.T, router http.Handler, method string, path string, body any, headers map[string]string, withAuth bool) *httptest.ResponseRecorder {
 	t.Helper()
 
 	var buf bytes.Buffer
@@ -59,6 +93,11 @@ func doJSONWithHeaders(t *testing.T, router http.Handler, method string, path st
 	req.Header.Set("Content-Type", "application/json")
 	for key, value := range headers {
 		req.Header.Set(key, value)
+	}
+	isWrite := method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch || method == http.MethodDelete
+	_, hasAuth := headers["Authorization"]
+	if withAuth && isWrite && !hasAuth {
+		req.Header.Set("Authorization", "Bearer "+testAuthToken)
 	}
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -144,22 +183,10 @@ func TestCreateConsensusRejectsEmptyTitle(t *testing.T) {
 	}
 }
 
-func TestWriteEndpointsRequireLoginWhenAuthEnabled(t *testing.T) {
-	const token = "user-token"
+func TestWriteEndpointsRequireLogin(t *testing.T) {
+	_, router := newTestEnv(t, newTestIdentity(t))
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/userinfo" || r.Header.Get("Authorization") != "Bearer "+token {
-			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte(`{"error":"invalid_token"}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"sub":"u1","username":"tester"}`))
-	}))
-	t.Cleanup(srv.Close)
-
-	_, router := newTestEnv(t, identity.New(srv.URL), false)
-
-	unauthorized := doJSON(t, router, http.MethodPost, "/consensuses", map[string]string{
+	unauthorized := doJSONAnon(t, router, http.MethodPost, "/consensuses", map[string]string{
 		"title": "未授权写入",
 	})
 	if unauthorized.Code != http.StatusUnauthorized {
@@ -175,7 +202,7 @@ func TestWriteEndpointsRequireLoginWhenAuthEnabled(t *testing.T) {
 		http.MethodPost,
 		"/consensuses",
 		map[string]string{"title": "授权写入"},
-		map[string]string{"Authorization": "Bearer " + token},
+		map[string]string{"Authorization": "Bearer " + testAuthToken},
 	)
 	if authorized.Code != http.StatusCreated {
 		t.Fatalf("authorized POST status = %d, body = %s", authorized.Code, authorized.Body.String())
@@ -610,6 +637,7 @@ func TestConsensusGraphNodePositionPersists(t *testing.T) {
 		),
 	)
 	oversizedRequest.Header.Set("Content-Type", "application/json")
+	oversizedRequest.Header.Set("Authorization", "Bearer "+testAuthToken)
 	oversized := httptest.NewRecorder()
 	router.ServeHTTP(oversized, oversizedRequest)
 	if oversized.Code != http.StatusBadRequest {

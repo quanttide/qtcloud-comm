@@ -10,14 +10,14 @@ import (
 
 // Register 在 mux 上按资源组注册全部路由：消息、共识、共识关系、共识图、备忘。
 //
-// 读公开，写入需登录用户；账号系统关闭（authOff）时写入也放行。
-func Register(mux *http.ServeMux, s *storage.Storage, auth *identity.Client, authOff bool) {
+// 读公开，写入一律要身份云凭据（Authorization: Bearer，JWT 或 PAT）。
+func Register(mux *http.ServeMux, s *storage.Storage, auth *identity.Client) {
 	// 创建处理器
 	messageHandler := NewMessageHandler(s)
-	consensusHandler := NewConsensusHandler(s, auth, authOff)
-	relationHandler := NewConsensusRelationHandler(s, auth, authOff)
-	graphHandler := NewConsensusGraphHandler(s, auth, authOff)
-	memoHandler := NewMemoHandler(s, auth, authOff)
+	consensusHandler := NewConsensusHandler(s, auth)
+	relationHandler := NewConsensusRelationHandler(s, auth)
+	graphHandler := NewConsensusGraphHandler(s, auth)
+	memoHandler := NewMemoHandler(s, auth)
 
 	// 消息 API
 	mux.HandleFunc("GET /messages", messageHandler.ListMessages)

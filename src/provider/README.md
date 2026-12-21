@@ -57,7 +57,6 @@ go run cmd/server/main.go
 | `QTCLOUD_OSS_ENDPOINT` | `oss-cn-hangzhou.aliyuncs.com` | 仅 `oss`：接入点 |
 | `QTCLOUD_OSS_ACCESS_KEY_ID` / `QTCLOUD_OSS_ACCESS_KEY_SECRET` | 空 | 仅 `oss`：凭证，缺失时拒绝启动 |
 | `QTCLOUD_CONNECT_API_BASE_URL` | `https://api.quanttide.com` | API 网关基址，派生身份云 `<base>/qtcloud-auth` |
-| `QTCLOUD_CONNECT_AUTH` | `off` | `on` 时写入需登录用户；`off` 仅限本地联调 |
 | `CONNECT_ALLOWED_ORIGINS` | 空 | 逗号分隔 CORS 白名单；为空时只放行 Studio 正式域名（`localhost` 恒放行） |
 | `DB_PATH` | 空 | 兼容变量：取所在目录作为 `file` 驱动的数据目录 |
 
@@ -73,10 +72,11 @@ JSON 数组），读写走 `quanttide-core` 的 storage 对象面，驱动换成
 
 ## 鉴权
 
-- 读接口（`GET`）公开；写接口要求 `Authorization: Bearer <qtcloud-auth 用户凭据>`，
-  由身份云 `/userinfo` 校验（JWT 与 PAT 都覆盖）。
-- `QTCLOUD_CONNECT_AUTH=off` 时写入不鉴权，只用于本地联调；生产必须打开，并把
-  服务放在用户级认证、HTTPS 与限流网关之后。
+- 读接口（`GET`）公开；写接口一律要 `Authorization: Bearer <qtcloud-auth 用户凭据>`，
+  由身份云 `/userinfo` 校验（JWT 与 PAT 都覆盖）。没有关闭开关。
+- 身份云基址由 `QTCLOUD_CONNECT_API_BASE_URL` 派生（`<base>/qtcloud-auth`）。
+- 调用方要自备凭据：Studio 走登录页（`/oauth/token` password 模式换令牌），
+  CLI 用 `CONNECT_AUTH_TOKEN` 带令牌。
 
 ## API
 

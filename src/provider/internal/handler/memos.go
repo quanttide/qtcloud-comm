@@ -28,12 +28,11 @@ const (
 type MemoHandler struct {
 	storage *storage.Storage
 	auth    *identity.Client
-	authOff bool
 }
 
 // NewMemoHandler 创建新的备忘处理器。
-func NewMemoHandler(s *storage.Storage, auth *identity.Client, authOff bool) *MemoHandler {
-	return &MemoHandler{storage: s, auth: auth, authOff: authOff}
+func NewMemoHandler(s *storage.Storage, auth *identity.Client) *MemoHandler {
+	return &MemoHandler{storage: s, auth: auth}
 }
 
 type createMemoRequest struct {
@@ -87,7 +86,7 @@ type memoLineageResponse struct {
 
 // CreateMemo 创建备忘；新建状态为 open。
 func (h *MemoHandler) CreateMemo(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req createMemoRequest
@@ -186,7 +185,7 @@ func (h *MemoHandler) GetMemo(w http.ResponseWriter, r *http.Request) {
 
 // UpdateMemo 修改 open 备忘的标题与正文。
 func (h *MemoHandler) UpdateMemo(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req updateMemoRequest
@@ -218,7 +217,7 @@ func (h *MemoHandler) UpdateMemo(w http.ResponseWriter, r *http.Request) {
 
 // AppendMemoMessages 追加来源消息（只增不删）。
 func (h *MemoHandler) AppendMemoMessages(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req appendMessagesRequest
@@ -250,7 +249,7 @@ func (h *MemoHandler) AppendMemoMessages(w http.ResponseWriter, r *http.Request)
 
 // SettleMemo 标记共识：原子创建已确认共识并冻结备忘。
 func (h *MemoHandler) SettleMemo(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req settleMemoRequest
@@ -320,7 +319,7 @@ func (h *MemoHandler) SettleMemo(w http.ResponseWriter, r *http.Request) {
 
 // ArchiveMemo 归档 settled 备忘，归档后全部字段只读。
 func (h *MemoHandler) ArchiveMemo(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	memo, err := h.storage.ArchiveMemo(r.PathValue("id"))

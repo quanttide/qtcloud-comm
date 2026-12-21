@@ -2,7 +2,7 @@
 //
 // 装配只剩四步：读配置 → 建存储与身份云客户端 → 注册路由与 CORS → 优雅启停。
 // 持久化走 quanttide-core 的 storage：file 给本地与 CI，oss 给生产。
-// 读接口公开，写接口需登录用户（QTCLOUD_CONNECT_AUTH=off 时写入也不鉴权，仅限本地联调）。
+// 读接口公开，写接口一律要身份云凭据（QTCLOUD_CONNECT_API_BASE_URL 派生 /qtcloud-auth）。
 package main
 
 import (
@@ -24,9 +24,6 @@ import (
 
 func main() {
 	cfg := config.Load()
-	if cfg.AuthOff {
-		log.Printf("警告：账号系统未启用（QTCLOUD_CONNECT_AUTH=off），写入不鉴权，仅限本地联调")
-	}
 
 	st, err := storage.New(storage.Config{
 		Driver:          cfg.Driver,
@@ -41,10 +38,8 @@ func main() {
 	}
 	defer func() { _ = st.Close() }()
 
-	var auth *identity.Client
-	if !cfg.AuthOff {
-		auth = identity.New(cfg.AuthBase())
-	}
+	// 写操作要认人：身份云基址由 API 网关基址派生，不另立一项配置。
+	auth := identity.New(cfg.AuthBase())
 
 	app := server.New()
 	app.Use(httpx.CORS{AllowedOrigins: cfg.AllowedOrigins}.Middleware)
@@ -55,7 +50,7 @@ func main() {
 			"driver":  cfg.Driver,
 		}
 	})
-	handler.Register(app.Mux, st, auth, cfg.AuthOff)
+	handler.Register(app.Mux, st, auth)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

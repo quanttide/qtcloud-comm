@@ -16,7 +16,7 @@
 
 - **基础 URL**：`http://localhost:8000`（接口直挂根路径，不带 `/api` 前缀）
 - **实现**：Go（持久层与服务骨架来自 `quanttide-core`，`file` / `oss` 双驱动）
-- **认证**：读取公开；写入面鉴权由 `quanttide-auth` 提供（`QTCLOUD_CONNECT_AUTH=on` 时需身份云用户凭据，默认 `off` 仅限本地联调）；共享令牌 `CONNECT_AUTH_TOKEN` 已移除，公网部署仍必须放在认证、HTTPS、限流网关之后
+- **认证**：读取公开；写接口一律要身份云用户凭据（`Authorization: Bearer`，凭据由 `quanttide-auth` 校验）；Studio 登录页换令牌，CLI 用 `CONNECT_AUTH_TOKEN`，公网部署仍必须放在 HTTPS、限流网关之后
 - **CORS**：默认允许 `https://studio.connect.cloud.quanttide.com` 和本地开发端口
 
 ## 资源

@@ -27,12 +27,11 @@ const (
 type ConsensusHandler struct {
 	storage *storage.Storage
 	auth    *identity.Client
-	authOff bool
 }
 
 // NewConsensusHandler 创建新的共识处理器。
-func NewConsensusHandler(s *storage.Storage, auth *identity.Client, authOff bool) *ConsensusHandler {
-	return &ConsensusHandler{storage: s, auth: auth, authOff: authOff}
+func NewConsensusHandler(s *storage.Storage, auth *identity.Client) *ConsensusHandler {
+	return &ConsensusHandler{storage: s, auth: auth}
 }
 
 // CreateConsensusRequest 是创建共识请求。
@@ -57,7 +56,7 @@ type ListConsensusesResponse struct {
 
 // CreateConsensus 创建共识。
 func (h *ConsensusHandler) CreateConsensus(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req CreateConsensusRequest
@@ -137,7 +136,7 @@ func (h *ConsensusHandler) GetConsensus(w http.ResponseWriter, r *http.Request) 
 
 // UpdateConsensus 更新共识标题和描述。
 func (h *ConsensusHandler) UpdateConsensus(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req UpdateConsensusRequest
@@ -179,7 +178,7 @@ type ConfirmRequest struct {
 
 // ConfirmConsensus 确认共识。
 func (h *ConsensusHandler) ConfirmConsensus(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req ConfirmRequest
@@ -212,7 +211,7 @@ type DeprecateRequest struct {
 
 // DeprecateConsensus 废弃共识。
 func (h *ConsensusHandler) DeprecateConsensus(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(h.auth, h.authOff, w, r); !ok {
+	if _, ok := requireUser(h.auth, w, r); !ok {
 		return
 	}
 	var req DeprecateRequest

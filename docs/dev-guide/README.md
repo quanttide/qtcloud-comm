@@ -47,4 +47,4 @@ v0.1 的跨组件验收可以直接运行：
 pwsh -NoProfile -File tests/verify-v0.1.ps1
 ```
 
-公网部署前必须确认 Provider 位于认证、HTTPS、限流网关之后；v0.1 Provider 本身不内置用户级认证。
+公网部署前必须确认 Provider 位于 HTTPS 与限流网关之后；写接口一律要身份云凭据（`Authorization: Bearer`），读接口公开，没有关闭开关。

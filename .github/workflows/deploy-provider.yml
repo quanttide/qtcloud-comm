@@ -109,7 +109,6 @@ jobs:
       # provider 运行时访问数据桶的 AK/SK（注入 FC 环境变量；会明文落 tfstate）
       TF_VAR_oss_access_key_id: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
       TF_VAR_oss_access_key_secret: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
-      TF_VAR_connect_auth: ${{ vars.QTCLOUD_CONNECT_AUTH }}
       TF_VAR_connect_api_base_url: ${{ vars.QTCLOUD_CONNECT_API_BASE_URL }}
       TF_VAR_connect_allowed_origins: ${{ vars.QTCLOUD_CONNECT_ALLOWED_ORIGINS }}
     steps:
