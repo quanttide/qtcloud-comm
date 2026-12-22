@@ -4,11 +4,13 @@ import "time"
 
 // Message 是消息，沟通的基本载体。
 type Message struct {
-	ID        string     `json:"id"`
-	Content   string     `json:"content"`
-	Type      string     `json:"type"` // "user" / "agent" / "system"
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	ID         string     `json:"id"`
+	Content    string     `json:"content"`
+	Type       string     `json:"type"` // "user" / "agent" / "system"
+	Sender     string     `json:"sender,omitempty"`
+	Recipients []string   `json:"recipients,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
 }
 
 // Consensus 是共识，团队成员通过讨论达成的一致决策或结论。

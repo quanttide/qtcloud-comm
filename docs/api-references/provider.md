@@ -24,11 +24,11 @@
 
 | 资源组 | 状态 |
 |--------|------|
-| 消息（读取） | 已实现 |
+| 消息（平台内发送与读取） | 已实现 |
 | 共识 | 已实现 |
 | 共识关系 | 已实现 |
 | 共识图 | 已实现 |
-| 消息摄取（`POST /messages` 等） | v0.2 规划 |
+| 消息摄取（来源幂等入库） | v0.2 规划 |
 | 备忘 | 已实现 |
 
 ## 运行
@@ -39,19 +39,21 @@ go run cmd/server/main.go
 ```
 
 运行配置（环境变量全表）见 [`src/provider/README.md`](../../src/provider/README.md#配置)。
-要点：持久层由 `QTCLOUD_CONNECT_STORE_DRIVER` 选 `file` 或 `oss`；写接口一律要求身份云用户凭据（`Authorization: Bearer`），`GET` 接口公开。
+要点：持久层由 `QTCLOUD_CONNECT_STORE_DRIVER` 选 `file` 或 `oss`；消息的发送与读取都要身份云用户凭据（`Authorization: Bearer`），其余 `GET` 接口公开，写入接口一律要凭据。
 
 ## 数据模型
 
 ### 消息 Message
 
-消息是沟通的基本载体，正文写入后不可修改。
+消息是沟通的基本载体。平台内消息由登录用户发送给指定用户，正文写入后不可修改。
 
 | 字段 | 类型 | 说明 |
 |------|----------|------|
 | `id` | string | 消息 ID |
-| `content` | string | 正文，不可变 |
-| `type` | string | 生产者类型：`user` / `agent` / `system` |
+| `content` | string | 正文，不可变，最长 4000 字符 |
+| `type` | string | 生产者类型：`user` / `agent` / `system`；平台内发送固定为 `user` |
+| `sender` | string | 发送人用户名，由身份云凭据派生，客户端不能自报；历史消息可能为空 |
+| `recipients` | string[] | 收件人用户名；平台内发送时必填，最多 50 个；历史消息可能为空 |
 | `created_at` | timestamp | 创建时间 |
 | `updated_at` | timestamp\|null | 更新时间，通常为空 |
 
@@ -160,21 +162,40 @@ open ──settle──> settled ──archive──> archived
 
 ## 消息 API
 
+消息读写都要登录，且只能看到自己参与的消息。没有 `sender` / `recipients` 的历史消息视为公共消息，对所有登录用户可见。
+
+### 发送消息
+
+```http
+POST /messages
+Authorization: Bearer <qtcloud-auth 用户凭据>
+Content-Type: application/json
+
+{
+  "content": "支付失败的时候，用户应该能一键重试。",
+  "recipients": ["alice", "bob"]
+}
+```
+
+发送人由身份云 `/userinfo` 派生（`username`，缺失时用 `sub`），客户端不能指定。`recipients` 按不区分大小写去重，必须至少一个。成功返回 `201 Created` 与完整 Message。
+
 ### 列出消息
 
 ```http
 GET /messages
+Authorization: Bearer <qtcloud-auth 用户凭据>
 ```
 
-响应消息数组。
+返回当前用户发送或接收的消息数组（按创建时间升序），同时带上无收发人的历史消息。未登录返回 `401`。
 
 ### 获取消息详情
 
 ```http
 GET /messages/{id}
+Authorization: Bearer <qtcloud-auth 用户凭据>
 ```
 
-找不到记录时返回 `404`。消息正文不可修改。
+只允许发送人与收件人读取；不属于当前用户时返回 `404`，不暴露消息是否存在。消息正文不可修改。
 
 ## 共识 API
 
@@ -561,7 +582,7 @@ GET /healthz
 响应：
 
 ```json
-{ "status": "ok", "version": "0.1.0-alpha.5", "driver": "oss" }
+{ "status": "ok", "version": "0.1.0-alpha.6", "driver": "oss" }
 ```
 
 ## 浏览器访问
@@ -582,12 +603,12 @@ CONNECT_ALLOWED_ORIGINS=https://studio.connect.cloud.quanttide.com,https://previ
 
 ## 鉴权
 
-`GET` 接口公开；写入接口（`POST` / `PUT` / `DELETE`）一律要求
+消息的发送与读取（含消息详情）都要登录，只返回当前用户参与的消息；其余 `GET` 接口公开。所有写入接口（`POST` / `PUT` / `DELETE`，含 `POST /messages`）一律要求
 `Authorization: Bearer <qtcloud-auth 用户凭据>`，由身份云 `/userinfo` 校验（JWT 与 PAT 均覆盖）。
 缺凭据或凭据无效回 `401` 并带 `WWW-Authenticate` 挑战头，身份云不可用回 `502`。
 
 没有关闭开关。凭据由调用方自备：Studio 登录页用账号密码换令牌（`/oauth/token` password 模式）；
-CLI 先跑 `qtcloud-auth login`，令牌从身份云共享凭据文件 `~/.config/quanttide/credentials.json` 按身份云地址取（`QTCLOUD_CREDENTIALS` 可改路径；`--auth` / `QTCLOUD_CONNECT_AUTH_URL` 改身份云地址，默认 `https://api.quanttide.com/qtcloud-auth`），读操作（`list` / `show`）不带令牌，取不到直接报错不静默降级。公网部署仍必须放在 HTTPS 与限流网关之后。
+CLI 先跑 `qtcloud-auth login`，令牌从身份云共享凭据文件 `~/.config/quanttide/credentials.json` 按身份云地址取（`QTCLOUD_CREDENTIALS` 可改路径；`--auth` / `QTCLOUD_CONNECT_AUTH_URL` 改身份云地址，默认 `https://api.quanttide.com/qtcloud-auth`），CLI 的共识读操作（`list` / `show`）不带令牌，取不到直接报错不静默降级。公网部署仍必须放在 HTTPS 与限流网关之后。
 
 ## 错误响应
 

@@ -72,7 +72,7 @@ JSON 数组），读写走 `quanttide-core` 的 storage 对象面，驱动换成
 
 ## 鉴权
 
-- 读接口（`GET`）公开；写接口一律要 `Authorization: Bearer <qtcloud-auth 用户凭据>`，
+- 消息的发送与读取（`GET /messages`、`GET /messages/{id}`）也要 `Authorization: Bearer <qtcloud-auth 用户凭据>`，只返回当前用户参与的消息；其余读接口公开。所有写接口一律要凭据，
   由身份云 `/userinfo` 校验（JWT 与 PAT 都覆盖）。没有关闭开关。
 - 身份云基址由 `QTCLOUD_CONNECT_API_BASE_URL` 派生（`<base>/qtcloud-auth`）。
 - 调用方要自备凭据：Studio 走登录页（`/oauth/token` password 模式换令牌）；

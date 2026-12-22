@@ -85,6 +85,18 @@ class ConsensusApiClient {
     return Message.fromJson(decoded);
   }
 
+  Future<Message> createMessage({
+    required String content,
+    required List<String> recipients,
+  }) async {
+    final decoded = await _request(
+      'POST',
+      '/messages',
+      body: {'content': content, 'recipients': recipients},
+    );
+    return Message.fromJson(decoded);
+  }
+
   Future<List<Memo>> listMemos({String? status}) async {
     const pageSize = 100;
     final memos = <Memo>[];

@@ -13,13 +13,14 @@ import (
 // 读公开，写入一律要身份云凭据（Authorization: Bearer，JWT 或 PAT）。
 func Register(mux *http.ServeMux, s *storage.Storage, auth *identity.Client) {
 	// 创建处理器
-	messageHandler := NewMessageHandler(s)
+	messageHandler := NewMessageHandler(s, auth)
 	consensusHandler := NewConsensusHandler(s, auth)
 	relationHandler := NewConsensusRelationHandler(s, auth)
 	graphHandler := NewConsensusGraphHandler(s, auth)
 	memoHandler := NewMemoHandler(s, auth)
 
-	// 消息 API
+	// 消息 API：发消息与查看消息都要登录，只能看自己参与的消息。
+	mux.HandleFunc("POST /messages", messageHandler.CreateMessage)
 	mux.HandleFunc("GET /messages", messageHandler.ListMessages)
 	mux.HandleFunc("GET /messages/{id}", messageHandler.GetMessage)
 

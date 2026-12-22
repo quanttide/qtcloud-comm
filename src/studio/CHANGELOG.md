@@ -4,6 +4,19 @@
 推 tag 后由 `.github/workflows/release-studio.yml` 构建 Flutter Web 并发布到
 `qtcloud-connect-studio` 桶与 CDN `studio.connect.cloud.quanttide.com`。
 
+## [0.1.0-alpha.5] - 2026-12-22
+
+### Added
+
+- 消息页面支持发消息：右上角“发消息”打开表单，填收件人与正文，调用 `POST /messages`；发送人由登录令牌派生。
+- 消息列表显示发送人 → 收件人，详情显示发送人、收件人与正文；只展示自己发送或接收的消息。
+- `ConsensusApiClient` 新增 `createMessage()`；消息模型增加 `sender` 与 `recipients`。
+
+### Changed
+
+- 消息页从只读改为可发消息；空状态改为提示发一条消息或等其他成员发来消息。
+- 文档：Provider 消息 API 补发送、登录读取与参与者可见性；Studio 页面参考补发消息表单与可写字段。
+
 ## [0.1.0-alpha.4] - 2026-12-22
 
 ### Added

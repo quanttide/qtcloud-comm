@@ -1,6 +1,6 @@
 # 开发者指南
 
-本目录记录 qtcloud-connect 的开发方式。v0.2 起的目标形态是沟通域的共识层：Provider 持久化消息、共识与关系，CLI 操作共识，Studio 展示共识图；飞书适配在 qtcloud-feishu，本仓最终不直接调用平台。
+本目录记录 qtcloud-connect 的开发方式。v0.2 起的目标形态是沟通域的共识层：Provider 持久化消息、共识与关系，CLI 操作共识，Studio 收发消息并展示共识图；飞书适配在 qtcloud-feishu，本仓最终不直接调用平台。
 
 ## 文档结构
 
@@ -49,4 +49,4 @@ v0.1 的跨组件验收可以直接运行：
 pwsh -NoProfile -File tests/verify-v0.1.ps1
 ```
 
-公网部署只依赖网关地址（`https://api.quanttide.com/qtcloud-connect`，不暴露 FC 直连地址），且位于 HTTPS 与限流网关之后；写接口一律要身份云凭据（`Authorization: Bearer`），读接口公开，没有关闭开关。
+公网部署只依赖网关地址（`https://api.quanttide.com/qtcloud-connect`，不暴露 FC 直连地址），且位于 HTTPS 与限流网关之后；消息读写与写入接口要身份云凭据（`Authorization: Bearer`），其余读接口公开，没有关闭开关。

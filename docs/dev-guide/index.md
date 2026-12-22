@@ -35,7 +35,7 @@ v0.2 起做四件事：
 - 摄取与映射（待建）：读镜像或行数据，按来源 id 幂等写入 Message，保留平台引用；先做成批处理工具，可挂 CLI，不进入 Provider 在线路径。
 - Provider：Message、Consensus、Relation、ConsensusGraph 的持久化与 HTTP API，是事实源。
 - CLI：共识创建、查询、确认与废弃，兼作批处理与脚本入口。
-- Studio：消息、备忘与共识图页面，消息页只读原始记录，备忘页管创建、收口与归档，共识图支持节点编辑与人工确认。
+- Studio：消息、备忘与共识图页面，消息页可给其他成员发消息并查看自己参与的消息，备忘页管创建、收口与归档，共识图支持节点编辑与人工确认。
 - 业务层：qtrecurit 等消费共识与消息，产出报告、话术与推荐。
 
 数据流一句话：适配层取数，摄取向领域模型，Provider 持久化，CLI 与 Studio 操作确认，业务层产出。
@@ -51,9 +51,7 @@ v0.2 的目标按依赖排：
 
 ### 摄取契约草案
 
-Message 增加来源字段 `source`、`source_id`、`occurred_at` 与 `metadata`，以 `(source, source_id)` 唯一约束保证重复导入不产生重复记录。
-
-Provider 增加 `POST /messages`（幂等）、`POST /relations` 与 `GET /consensuses/{id}/messages`；现有 `GET /messages` 保持只读兼容。
+Message 增加来源字段 `source`、`source_id`、`occurred_at` 与 `metadata`，以 `(source, source_id)` 唯一约束保证重复导入不产生重复记录。平台内发送已落地为 `POST /messages`（登录用户、服务端派生 `sender`、显式 `recipients`）；摄取仍待补来源字段与幂等约束，现有 `GET /messages` 与消息详情按当前用户参与关系过滤。摄取侧还计划补 `POST /relations` 与 `GET /consensuses/{id}/messages`。
 
 适配层的 `raw/` 是原样留底，摄取只读它，不改写镜像格式。摄取失败不回写平台，重跑从游标继续。
 
@@ -61,7 +59,7 @@ Provider 增加 `POST /messages`（幂等）、`POST /relations` 与 `GET /conse
 
 ### Provider
 
-Go、标准库 `net/http`；持久层与服务骨架来自 `quanttide-core`（`file` / `oss` 双驱动、统一超时与优雅启停），写入面鉴权来自 `quanttide-auth`（身份云 `/userinfo` 校验 JWT 与 PAT）。现有 API 覆盖消息只读、共识增删改查与状态、共识关系与 DAG 图。线上只依赖网关地址（见 [Provider API](../api-references/provider.md)），网关路由在 `quanttide-platform/scripts/api-gateway/deploy.sh` 登记并发布到 `RELEASE`。
+Go、标准库 `net/http`；持久层与服务骨架来自 `quanttide-core`（`file` / `oss` 双驱动、统一超时与优雅启停），写入面与消息读取鉴权来自 `quanttide-auth`（身份云 `/userinfo` 校验 JWT 与 PAT）。现有 API 覆盖消息发送与读取（只返回当前用户参与的消息）、共识增删改查与状态、共识关系与 DAG 图。线上只依赖网关地址（见 [Provider API](../api-references/provider.md)），网关路由在 `quanttide-platform/scripts/api-gateway/deploy.sh` 登记并发布到 `RELEASE`。
 
 不变量沿用：Message 正文不可变；共识关系拒绝自环与成环；从图里移出节点或边不删除全局对象；图是视图，共识是事实。
 

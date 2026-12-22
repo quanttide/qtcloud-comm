@@ -2,7 +2,7 @@
 
 ## 产品简介
 
-量潮沟通云（qtcloud-connect）是沟通域的共识平台，当前把团队讨论沉淀为可追溯共识：CLI 记录共识，Provider 持久化，Studio 展示共识追溯页面。飞书适配在 qtcloud-feishu，本仓从 v0.2 起不直接对接平台。
+量潮沟通云（qtcloud-connect）是沟通域的共识平台，当前把团队讨论沉淀为可追溯共识：CLI 记录共识，Provider 持久化消息与共识，Studio 收发消息并展示共识追溯页面。飞书适配在 qtcloud-feishu，本仓从 v0.2 起不直接对接平台。
 
 ## 文档结构
 
@@ -15,7 +15,7 @@
 ### [用户指南](user-guide/README.md)
 面向最终用户的操作文档，帮助用户了解和使用系统功能。
 - CLI 记录共识
-- Studio 查看消息、备忘与共识
+- Studio 收发消息、查看备忘与共识
 - 常见问题
 - [沟通渠道卡片集（lite）](../src/studio/doc/user-guide/index.md)：卡片字段，以及渠道不绑定平台、先手动管理的口径
 

@@ -5,18 +5,25 @@ import '../services/consensus_api.dart';
 
 typedef MessageLoader = Future<List<Message>> Function();
 typedef MessageDetailLoader = Future<Message> Function(String messageId);
+typedef MessageSender =
+    Future<Message> Function({
+      required String content,
+      required List<String> recipients,
+    });
 
-/// 消息页面：展示 Provider 里的原始消息，只读。
+/// 消息页面：查看自己参与的消息，并给其他成员发消息。
 class MessageScreen extends StatefulWidget {
   const MessageScreen({
     super.key,
     this.loadMessages,
     this.loadMessage,
+    this.sendMessage,
     this.apiClient,
   });
 
   final MessageLoader? loadMessages;
   final MessageDetailLoader? loadMessage;
+  final MessageSender? sendMessage;
   final ConsensusApiClient? apiClient;
 
   @override
@@ -126,7 +133,7 @@ class _MessageScreenState extends State<MessageScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '沟通的原始记录：谁在什么时间说了什么。正文写入后不可修改。',
+                  '沟通的原始记录：发消息给其他成员，谁在什么时间说了什么。',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -136,6 +143,12 @@ class _MessageScreenState extends State<MessageScreen> {
               ],
             ),
           ),
+          FilledButton.icon(
+            onPressed: _composeMessage,
+            icon: const Icon(Icons.send_outlined, size: 18),
+            label: const Text('发消息'),
+          ),
+          const SizedBox(width: 12),
           IconButton(
             tooltip: '刷新',
             onPressed: () => setState(_startLoad),
@@ -198,6 +211,48 @@ class _MessageScreenState extends State<MessageScreen> {
       _detailFuture = _loadMessage(messageId);
     });
   }
+
+  Future<void> _composeMessage() async {
+    final draft = await showDialog<_MessageDraft>(
+      context: context,
+      builder: (context) => const _MessageFormDialog(),
+    );
+    if (draft == null) {
+      return;
+    }
+
+    try {
+      final sent = await _sendMessage(draft);
+      if (!mounted) {
+        return;
+      }
+      final future = _loadMessages();
+      setState(() {
+        _messagesFuture = future;
+        _selectedId = sent.id;
+        _detailFuture = Future.value(sent);
+      });
+      _syncSelection(future);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('发送失败：$error')));
+    }
+  }
+
+  Future<Message> _sendMessage(_MessageDraft draft) {
+    final sender = widget.sendMessage;
+    if (sender != null) {
+      return sender(content: draft.content, recipients: draft.recipients);
+    }
+    return _apiClient.createMessage(
+      content: draft.content,
+      recipients: draft.recipients,
+    );
+  }
 }
 
 class _MessageList extends StatelessWidget {
@@ -231,7 +286,7 @@ class _MessageList extends StatelessWidget {
               ? Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    '还没有消息，消息由适配层摄取后出现在这里。',
+                    '还没有消息，发一条消息或等其他成员发来消息。',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -252,9 +307,8 @@ class _MessageList extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        '${messageTypeLabel(message.type)} · '
-                        '${message.createdAt}',
-                        maxLines: 1,
+                        _messageAudience(message),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       onTap: () => onSelect(message.id),
@@ -331,6 +385,10 @@ class _MessageDetail extends StatelessWidget {
               ],
               const SizedBox(height: 16),
               _DetailRow(label: '消息 ID', value: detail.id),
+              if (detail.sender.isNotEmpty)
+                _DetailRow(label: '发送人', value: detail.sender),
+              if (detail.recipients.isNotEmpty)
+                _DetailRow(label: '收件人', value: detail.recipients.join('、')),
               _DetailRow(label: '创建时间', value: detail.createdAt),
               if (detail.updatedAt != null && detail.updatedAt!.isNotEmpty)
                 _DetailRow(label: '更新时间', value: detail.updatedAt!),
@@ -347,6 +405,115 @@ class _MessageDetail extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MessageDraft {
+  const _MessageDraft({required this.content, required this.recipients});
+
+  final String content;
+  final List<String> recipients;
+}
+
+class _MessageFormDialog extends StatefulWidget {
+  const _MessageFormDialog();
+
+  @override
+  State<_MessageFormDialog> createState() => _MessageFormDialogState();
+}
+
+class _MessageFormDialogState extends State<_MessageFormDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _recipients = TextEditingController();
+  final _content = TextEditingController();
+
+  @override
+  void dispose() {
+    _recipients.dispose();
+    _content.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    final recipients = _parseRecipients(_recipients.text);
+    Navigator.of(
+      context,
+    ).pop(_MessageDraft(content: _content.text.trim(), recipients: recipients));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('发消息'),
+      content: Form(
+        key: _formKey,
+        child: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _recipients,
+                decoration: const InputDecoration(
+                  labelText: '收件人',
+                  helperText: '多个用户名用逗号或空格分隔',
+                ),
+                validator: (value) =>
+                    _parseRecipients(value ?? '').isEmpty ? '收件人不能为空' : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _content,
+                decoration: const InputDecoration(
+                  labelText: '正文',
+                  alignLabelWithHint: true,
+                ),
+                minLines: 4,
+                maxLines: 8,
+                validator: (value) =>
+                    (value ?? '').trim().isEmpty ? '正文不能为空' : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('发送')),
+      ],
+    );
+  }
+}
+
+List<String> _parseRecipients(String value) {
+  final recipients = <String>[];
+  final seen = <String>{};
+  for (final part in value.split(RegExp(r'[,，;；\s]+'))) {
+    final recipient = part.trim();
+    if (recipient.isEmpty) {
+      continue;
+    }
+    final key = recipient.toLowerCase();
+    if (!seen.add(key)) {
+      continue;
+    }
+    recipients.add(recipient);
+  }
+  return recipients;
+}
+
+String _messageAudience(Message message) {
+  final sender = message.sender.isEmpty ? '未记录' : message.sender;
+  final recipients = message.recipients.isEmpty
+      ? '未记录'
+      : message.recipients.join('、');
+  return '${messageTypeLabel(message.type)} · $sender → $recipients\n'
+      '${message.createdAt}';
 }
 
 class _DetailRow extends StatelessWidget {

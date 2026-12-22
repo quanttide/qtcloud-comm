@@ -43,6 +43,8 @@ void main() {
           'id': 'msg-1',
           'content': '支付失败的时候，用户应该能一键重试。',
           'type': 'user',
+          'sender': 'alice',
+          'recipients': ['bob'],
           'created_at': '2026-08-24T01:17:00Z',
           'updated_at': null,
         }),
@@ -60,7 +62,46 @@ void main() {
 
     expect(message.id, 'msg-1');
     expect(message.type, 'user');
+    expect(message.sender, 'alice');
+    expect(message.recipients, ['bob']);
     expect(message.updatedAt, isNull);
+  });
+
+  test('createMessage posts content and recipients', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/messages');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['content'], '今晚上线');
+      expect(body['recipients'], ['bob', 'carol']);
+      return http.Response(
+        jsonEncode({
+          'id': 'msg-new',
+          'content': '今晚上线',
+          'type': 'user',
+          'sender': 'alice',
+          'recipients': ['bob', 'carol'],
+          'created_at': '2026-08-24T02:00:00Z',
+        }),
+        201,
+        headers: const {'content-type': 'application/json'},
+      );
+    });
+
+    final api = ConsensusApiClient(
+      endpoint: 'http://provider.test',
+      client: client,
+      token: 'token-1',
+    );
+
+    final message = await api.createMessage(
+      content: '今晚上线',
+      recipients: ['bob', 'carol'],
+    );
+
+    expect(message.id, 'msg-new');
+    expect(message.sender, 'alice');
+    expect(message.recipients, ['bob', 'carol']);
   });
 
   test('listConsensuses fetches every provider page', () async {
